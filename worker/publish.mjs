@@ -17,7 +17,7 @@ const dir = path.dirname(fileURLToPath(import.meta.url));
 const KEYS = ['METROLINK_API_KEY', 'CALTRAIN_511_KEY'];
 // stored when ../.env has them: Metra's key (Metra is left out without it), NJ Transit's sign-in, the email service for password reset,
 // and Turso if accounts move there
-const OPTIONAL = ['METRA_API_KEY', 'NJT_USERNAME', 'NJT_PASSWORD', 'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_VERIFY_SID', 'TURNSTILE_SECRET_KEY', 'RESEND_API_KEY', 'BREVO_API_KEY', 'TURSO_DATABASE_URL', 'TURSO_AUTH_TOKEN'];
+const OPTIONAL = ['METRA_API_KEY', 'NJT_USERNAME', 'NJT_PASSWORD', 'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_VERIFY_SID', 'TURNSTILE_SECRET_KEY', 'RESEND_API_KEY', 'BREVO_API_KEY', 'TURSO_DATABASE_URL', 'TURSO_AUTH_TOKEN', 'APNS_KEY_ID'];
 
 const env = {};
 try {
@@ -27,9 +27,28 @@ try {
   }
 } catch { /* no .env */ }
 for (const k of [...KEYS, ...OPTIONAL]) if (process.env[k]) env[k] = process.env[k];
+// the APNs key for pushed trip alerts (src/push.js): a .p8 file over several lines, so .env names the file
+// (APNS_KEY_FILE) and its text is stored as the APNS_KEY secret
+{
+  let file = process.env.APNS_KEY_FILE;
+  try { file ||= ((await readFile(path.join(dir, '..', '.env'), 'utf8')).match(/^\s*APNS_KEY_FILE\s*=\s*(.*?)\s*$/m) || [])[1]; } catch { /* no .env */ }
+  file = file && file.replace(/^(['"])(.*)\1$/, '$2').replace(/^~(?=\/)/, process.env.HOME || '~');
+  if (file) {
+    try { env.APNS_KEY = await readFile(path.resolve(dir, '..', file), 'utf8'); OPTIONAL.push('APNS_KEY'); }
+    catch { console.error(`APNS_KEY_FILE: can't read ${file}. Pushed trip alerts stay off.`); }
+  }
+}
 const missing = KEYS.filter((k) => !env[k]);
 if (missing.length) { console.error(`Missing ${missing.join(' and ')} in ../.env.`); process.exit(1); }
 
+// wrangler signs in to Cloudflare with these when they're in ../.env (it doesn't read that file itself); without them
+// it needs `npx wrangler login` first
+try {
+  for (const line of (await readFile(path.join(dir, '..', '.env'), 'utf8')).split(/\r?\n/)) {
+    const m = line.match(/^\s*(CLOUDFLARE_API_TOKEN|CLOUDFLARE_ACCOUNT_ID)\s*=\s*(.*?)\s*$/);
+    if (m && m[2] && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2');
+  }
+} catch { /* no .env */ }
 const wrangler = (args, input) => spawnSync('npx', ['wrangler', ...args], { cwd: dir, input, encoding: 'utf8', stdio: [input == null ? 'inherit' : 'pipe', 'pipe', 'pipe'] });
 
 /* ---------------- accounts database (Cloudflare D1) ---------------- */

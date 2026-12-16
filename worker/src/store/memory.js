@@ -18,6 +18,8 @@ export class MemoryStore {
     this.feedback = [];          // [feedback], oldest first
     this.runs = new Map();       // provider|num|date -> recorded trip
     this.recorder = new Map();   // source -> { at, idle, state }
+    this.tripAlerts = new Map(); // trip id -> { state, at }
+    this.devices = new Map();    // push token -> { token, userId, sessionHash, platform, env, createdAt, seenAt }
   }
 
   async createUser(u) {
@@ -48,8 +50,9 @@ export class MemoryStore {
     this.users.delete(id);
     this.friendships = this.friendships.filter((f) => f.requesterId !== id && f.addresseeId !== id);
     this.data.delete(id);
+    for (const [k, d] of this.devices) if (d.userId === id) this.devices.delete(k);
     for (const [k, s] of this.sessions) if (s.userId === id) this.sessions.delete(k);
-    for (const [k, t] of this.trips) if (t.userId === id) this.trips.delete(k);
+    for (const [k, t] of this.trips) if (t.userId === id) { this.trips.delete(k); this.tripAlerts.delete(k); }
     for (const [k, tripId] of this.shares) if (!this.trips.has(tripId)) this.shares.delete(k);
     for (const [k, r] of this.resets) if (r.userId === id) this.resets.delete(k);
     this.feedback = this.feedback.filter((f) => f.userId !== id);
@@ -82,6 +85,7 @@ export class MemoryStore {
     const t = this.trips.get(id);
     if (!t || t.userId !== userId) return false;
     for (const [k, tripId] of this.shares) if (tripId === id) this.shares.delete(k);
+    this.tripAlerts.delete(id);
     return this.trips.delete(id);
   }
   async shareTrip(userId, tripId, token) {
@@ -148,6 +152,32 @@ export class MemoryStore {
   async countAttempts(bucket, since) { return this.attempts.filter((a) => a.bucket === bucket && a.at >= since).length; }
   async addAttempt(bucket, at) { this.attempts.push({ bucket, at }); }
   async deleteAttemptsBefore(time) { this.attempts = this.attempts.filter((a) => a.at >= time); }
+
+  async putDevice({ token, userId, sessionHash, platform, at }) {
+    const was = this.devices.get(token);
+    this.devices.set(token, { token, userId, sessionHash, platform, env: was && was.userId === userId ? was.env : null,
+      createdAt: was ? was.createdAt : at, seenAt: at });
+  }
+  async deleteDevice(userId, token) {
+    const d = this.devices.get(token);
+    return !!d && d.userId === userId && this.devices.delete(token);
+  }
+  async dropDevice(token) { this.devices.delete(token); }
+  async setDeviceEnv(token, env) { const d = this.devices.get(token); if (d) d.env = env; }
+  async listAlertTrips(from, to, now) {
+    const byUser = new Map();
+    for (const d of this.devices.values()) {
+      const s = this.sessions.get(d.sessionHash);
+      if (!s || s.userId !== d.userId || s.expiresAt <= now) continue;
+      if (!byUser.has(d.userId)) byUser.set(d.userId, []);
+      byUser.get(d.userId).push({ token: d.token, env: d.env });
+    }
+    return copy([...this.trips.values()]
+      .filter((t) => t.departAt >= from && t.departAt <= to && byUser.has(t.userId))
+      .sort((a, b) => a.departAt - b.departAt)
+      .map((t) => ({ ...t, devices: byUser.get(t.userId), alertState: this.tripAlerts.get(t.id)?.state ?? null })));
+  }
+  async saveTripAlertState(tripId, state, at) { this.tripAlerts.set(tripId, { state: copy(state), at }); }
 
   async getRecorderReads() {
     return Object.fromEntries([...this.recorder].map(([s, r]) => [s, { at: r.at, idle: r.idle }]));

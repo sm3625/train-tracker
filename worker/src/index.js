@@ -18,6 +18,8 @@ import { AGENCIES, SECRET_KEYS } from './agencies.js';
 import { buildTrains, railFilter, feedSilence, GONE_MS } from './trains.js';
 import { due, observe, summarize, HISTORY } from './delays.js';
 import { storeFor } from './store/index.js';
+import { pusherFor } from './push.js';
+import { watchedTrips, sourceOf, pushTripAlerts } from './notify.js';
 import { sharePage, appleAssociation, androidAssociation } from './share.js';
 import SCHEDULES from './schedules.json' with { type: 'json' };
 
@@ -185,7 +187,14 @@ export async function recordDelays(env, now = Date.now()) {
   if (!store) return [];
   const budget = { left: SUBREQUEST_BUDGET };
   const done = [];
-  for (const source of due(recorderSources(env), await store.getRecorderReads(), now)) {
+  // pushed trip alerts (notify.js): the saved trips to watch, when there's a way to push
+  const pusher = pusherFor(env);
+  let watched = [];
+  if (pusher) {
+    try { watched = await watchedTrips(store, now); } catch (err) { console.error('trip alerts:', err.message); }
+  }
+  const watchedSources = new Set(watched.map((t) => sourceOf(t.provider)));
+  for (const source of due(recorderSources(env), await store.getRecorderReads(), now, undefined, watchedSources)) {
     const state = await store.getRecorderState(source);
     let trains;
     try {
@@ -199,7 +208,14 @@ export async function recordDelays(env, now = Date.now()) {
     }
     const r = observe(state, trains, now);
     await store.saveRecorderRead(source, { at: now, idle: !r.running, state: r.state }, r.finished);
-    done.push({ source, trains: trains.length, finished: r.finished.length });
+    const item = { source, trains: trains.length, finished: r.finished.length };
+    const mine = watched.filter((t) => sourceOf(t.provider) === source);
+    if (mine.length) {
+      try {
+        item.pushed = await pushTripAlerts({ store, pusher, trips: mine, trains, now, canSend: () => spend(budget) });
+      } catch (err) { console.error('trip alerts:', source, err.message); }
+    }
+    done.push(item);
   }
   return done;
 }

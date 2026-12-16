@@ -16,6 +16,9 @@
    DELETE /v1/me              { password }                   -> 204              (deletes the account and its data)
    GET    /v1/me/data                                         -> { data }
    PUT    /v1/me/data         { data }                       -> { data }         (merged: the newer copy of each key wins)
+   PUT    /v1/me/devices      { token, platform: 'ios' }     -> { push }         (this phone wants trip alerts pushed;
+                                                              push: whether the worker can send them; notify.js)
+   DELETE /v1/me/devices/:token                               -> 204              (no more alerts to this phone)
    GET    /v1/me/trips                                        -> { trips }        (soonest first)
    POST   /v1/me/trips        { provider, num, date, route, from, to }  -> 201 { trip }
    DELETE /v1/me/trips/:id                                    -> 204
@@ -45,6 +48,7 @@
    (vercel.app) and this worker (workers.dev) are different sites and browsers increasingly block cross-site cookies.
    data is { key: { value, updatedAt } }: any JSON value, and when it last changed in ms since 1970.
    Errors are { error: { code, message } }, with a message fit to show people. */
+import { pusherFor } from './push.js';
 import { storeFor, StoreError } from './store/index.js';
 import { mailerFor } from './mail.js';
 import { verifierFor } from './sms.js';
@@ -414,6 +418,21 @@ export async function handleAccounts(req, env, ctx, url) {
       if (keys.size > DATA_MAX_KEYS) throw new ApiError(413, 'too_large', `An account can sync at most ${DATA_MAX_KEYS} kinds of data.`);
       await store.putData(user.id, incoming);
       return json({ data: await store.getData(user.id) }, req, env, noStore);
+    }
+    if (route === 'PUT /v1/me/devices') {
+      const { user, tokenHash: sessionHash } = await signedIn(req, store, now);
+      const b = await body(req);
+      const token = String(b.token || '').toLowerCase();
+      if (!/^[0-9a-f]{32,200}$/.test(token)) throw new ApiError(400, 'bad_token', 'That isn’t a push token.');
+      if (b.platform !== 'ios') throw new ApiError(400, 'bad_platform', 'Push alerts are for iPhones for now.');
+      await store.putDevice({ token, userId: user.id, sessionHash, platform: b.platform, at: now });
+      return json({ push: !!pusherFor(env) }, req, env, noStore);
+    }
+    const device = req.method === 'DELETE' && /^\/v1\/me\/devices\/([0-9a-fA-F]{32,200})$/.exec(url.pathname);
+    if (device) {
+      const { user } = await signedIn(req, store, now);
+      await store.deleteDevice(user.id, device[1].toLowerCase());
+      return new Response(null, { status: 204, headers: corsHeaders(req, env) });
     }
     if (route === 'GET /v1/me/trips') {
       const { user } = await signedIn(req, store, now);

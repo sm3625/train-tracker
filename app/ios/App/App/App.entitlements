@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Trip share links (https://<worker>/s/<token>) open the app. The worker vouches for the app at
+	     /.well-known/apple-app-site-association (worker/src/share.js, APPLE_APP_IDS). -->
+	<!-- Pushed trip alerts (worker/src/push.js). "development" for builds run from Xcode; Xcode switches it to
+	     "production" when archiving for TestFlight and the App Store. -->
+	<key>aps-environment</key>
+	<string>development</string>
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:trackside-feeds.trackside-feeds.workers.dev</string>
+	</array>
+</dict>
+</plist>

@@ -296,4 +296,52 @@ for (const [name, make] of Object.entries(ADAPTERS)) {
     assert.deepEqual(await s.listTrainRuns(run.provider, run.num, run.dayType === 'wkd' ? 'sat' : 'wkd', '2026-11-01'), []);
     assert.deepEqual(await s.getRecorderState('LI'), { trips: {} });
   });
+
+  test(`${name}: pushed trip alerts`, async () => {
+    const s = make();
+    await s.createUser(user(1));
+    await s.createUser(user(2));
+    const far = 1e13;
+    await s.createSession({ tokenHash: 'h1', userId: 'u1', createdAt: 1, expiresAt: far });
+    await s.createSession({ tokenHash: 'h2', userId: 'u2', createdAt: 1, expiresAt: far });
+    const stop = (at) => ({ code: 'NYP', name: 'New York', at, tz: 'America/New_York' });
+    const trip = (id, userId, at) => ({ id, userId, provider: 'Amtrak', num: '171', date: 'd' + id, departAt: at, createdAt: 1,
+      data: { route: 'Northeast Regional', from: stop(at), to: stop(at + 3600000) } });
+    for (const [t, u, at] of [['a', 'u1', 1000], ['b', 'u1', 5000], ['c', 'u2', 1000]]) await s.addTrip(trip(t, u, at));
+    assert.deepEqual(await s.listAlertTrips(0, 9999, 10), [], 'no phones registered');
+
+    const tok = 'ab'.repeat(32);
+    await s.putDevice({ token: tok, userId: 'u1', sessionHash: 'h1', platform: 'ios', at: 5 });
+    let got = await s.listAlertTrips(0, 2000, 10);
+    assert.deepEqual(got.map((t) => [t.id, t.devices, t.alertState, t.data.from.name]), [['a', [{ token: tok, env: null }], null, 'New York']]);
+    await s.setDeviceEnv(tok, 'sandbox');
+    await s.putDevice({ token: tok, userId: 'u1', sessionHash: 'h1', platform: 'ios', at: 6 });   // registered again: keeps env
+    assert.deepEqual((await s.listAlertTrips(0, 2000, 10))[0].devices, [{ token: tok, env: 'sandbox' }]);
+
+    await s.saveTripAlertState('a', { delay: 12, cancelled: false, delayAt: 7 }, 7);
+    await s.saveTripAlertState('a', { delay: 25, cancelled: false, delayAt: 9 }, 9);
+    assert.deepEqual((await s.listAlertTrips(0, 2000, 10))[0].alertState, { delay: 25, cancelled: false, delayAt: 9 });
+    await s.deleteTrip('u1', 'a');
+    await s.addTrip(trip('a', 'u1', 1000));   // the same id again starts clean
+    assert.equal((await s.listAlertTrips(0, 2000, 10))[0].alertState, null);
+
+    // signed out, or the session expired: that phone is left out
+    await s.deleteSession('h1');
+    assert.deepEqual(await s.listAlertTrips(0, 9999, 10), []);
+    // the same phone signed in to another account moves to it, and finds its environment again
+    await s.putDevice({ token: tok, userId: 'u2', sessionHash: 'h2', platform: 'ios', at: 11 });
+    got = await s.listAlertTrips(0, 9999, 12);
+    assert.deepEqual(got.map((t) => [t.id, t.devices]), [['c', [{ token: tok, env: null }]]]);
+    assert.equal(await s.deleteDevice('u1', tok), false, 'not u1\'s any more');
+    assert.equal(await s.deleteDevice('u2', tok), true);
+    assert.deepEqual(await s.listAlertTrips(0, 9999, 12), []);
+    await s.putDevice({ token: tok, userId: 'u2', sessionHash: 'h2', platform: 'ios', at: 13 });
+    await s.dropDevice(tok);
+    assert.deepEqual(await s.listAlertTrips(0, 9999, 14), []);
+    await s.putDevice({ token: tok, userId: 'u2', sessionHash: 'h2', platform: 'ios', at: 15 });
+    await s.deleteUser('u2');
+    await s.createUser(user(2));
+    await s.createSession({ tokenHash: 'h2', userId: 'u2', createdAt: 1, expiresAt: far });
+    assert.deepEqual(await s.listAlertTrips(0, 9999, 16), [], 'the account\'s phones went with it');
+  });
 }

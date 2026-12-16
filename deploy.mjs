@@ -14,7 +14,7 @@ import path from 'node:path';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const SECRET_KEYS = ['METROLINK_API_KEY', 'CALTRAIN_511_KEY', 'METRA_API_KEY', 'NJT_PASSWORD', 'TURNSTILE_SECRET_KEY',
-  'TWILIO_AUTH_TOKEN', 'BREVO_API_KEY', 'RESEND_API_KEY', 'TURSO_AUTH_TOKEN'];
+  'TWILIO_AUTH_TOKEN', 'BREVO_API_KEY', 'RESEND_API_KEY', 'TURSO_AUTH_TOKEN', 'APNS_KEY_ID'];
 
 async function loadEnv() {
   const env = {};

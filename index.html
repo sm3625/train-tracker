@@ -7268,9 +7268,15 @@ $('#homeHero').addEventListener('click', (e) => {
 /* The rules live in worker/src/alerts.js, which app/build.mjs adds to the app as window.TracksideAlerts; the worker
    will use the same file to send these as push notifications. Here they run after every update while the app is open.
    Alerts due at a set time ("leaves Boston in 10 min", "arriving at New York in 5 min") are handed to the phone ahead
-   of time, so they come even with the app closed, at the times it last knew. Delays and cancellations are noticed
-   only while the app is open, until the worker sends them. On the website there's no plugin, and none of this runs. */
+   of time, so they come even with the app closed, at the times it last knew. Delays and cancellations come as push
+   notifications from the worker (worker/src/notify.js) on iPhones, so they arrive with the app closed: turning alerts on
+   registers this phone with the worker. When the worker can't push (no APNs key), or before the phone is registered,
+   the app notices them itself while it's open. On the website there's no plugin, and none of this runs. */
 const nativeNotes = nativePlugin('LocalNotifications');
+const nativePush = window.Capacitor && window.Capacitor.getPlatform && window.Capacitor.getPlatform() === 'ios' ? nativePlugin('PushNotifications') : null;
+let pushOn = store.get('pushOn', false);         // the worker said it pushes delays to this phone
+let pushToken = store.get('pushToken', null);    // this phone's APNs token
+let pushSession = null;                          // the session this launch registered the phone with
 let alertsOn = store.get('tripAlerts', null);      // null: never asked; then the person's choice
 let alertState = store.get('alertState', {});      // trip id -> what the rules last saw, from evaluate()
 let alertPending = store.get('alertPending', {});  // notification id -> when, for the timed ones handed to the phone
@@ -7310,11 +7316,12 @@ async function tripAlerts() {
         if (snap) {
           const r = A.evaluate(p, alertState[p.id], snap, now);
           alertState[p.id] = r.state;
-          fire.push(...r.events);
+          if (!pushOn) fire.push(...r.events);   // the worker pushes these itself
         }
         for (const r of A.reminders(p, snap, now)) want[noteId(r.key)] = r;
       }
     }
+    syncPush(on);
     for (const id of Object.keys(alertState)) if (!on || !myTrips.some((p) => p.id === id)) delete alertState[id];
     store.set('alertState', alertState);
     // Timed ones: take back those no longer wanted or whose time moved, then hand over the new ones. One whose time
@@ -7334,6 +7341,28 @@ async function tripAlerts() {
   alertsBusy = false;
   if (alertsAgain) { alertsAgain = false; tripAlerts(); }
 }
+/* Pushed alerts: register this phone with the worker while alerts are on and someone's signed in (once per launch
+   and per sign-in, which also keeps the token fresh), and take it back when alerts are turned off. Signing out needs
+   nothing: the worker stops pushing to a phone once the session that registered it has ended. */
+function setPushOn(v) {
+  if (v === pushOn) return;
+  pushOn = v;
+  store.set('pushOn', v);
+  tripAlerts();
+}
+function syncPush(on) {
+  if (!nativePush) return;
+  if (on) {
+    if (pushSession === session.token) return;
+    pushSession = session.token;
+    nativePush.register().catch(() => { pushSession = null; setPushOn(false); });
+  } else if (pushSession || pushOn) {
+    const token = pushToken;
+    pushSession = null;
+    setPushOn(false);
+    if (session && token) api('DELETE', '/v1/me/devices/' + token).catch(() => { /* gone with the session anyway */ });
+  }
+}
 /* Tapping an alert opens its trip's train, once the trains have loaded (the tap may have started the app). */
 function openAlertTrip() {
   const p = alertOpen && myTrips.find((q) => q.id === alertOpen);
@@ -7347,6 +7376,20 @@ if (nativeNotes) {
   $('#alertsToggle').checked = alertsOn === true;
   nativeNotes.addListener('localNotificationActionPerformed', (a) => {
     alertOpen = a?.notification?.extra?.trip || null;
+    openAlertTrip();
+  });
+}
+if (nativePush) {
+  nativePush.addListener('registration', async ({ value }) => {
+    pushToken = value;
+    store.set('pushToken', value);
+    if (!session || pushSession !== session.token) return;
+    try { setPushOn(!!(await api('PUT', '/v1/me/devices', { token: value, platform: 'ios' })).push); }
+    catch { pushSession = null; setPushOn(false); }   // tried again on the next update
+  });
+  nativePush.addListener('registrationError', () => { pushSession = null; setPushOn(false); });
+  nativePush.addListener('pushNotificationActionPerformed', (a) => {
+    alertOpen = a?.notification?.data?.trip || null;
     openAlertTrip();
   });
 }

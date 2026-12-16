@@ -26,12 +26,14 @@ export const RULES = {
   goneMs: 30 * 60000,        // a trip missing from its feed this long has finished (or was dropped mid-way)
 };
 
-const everyMs = (source, idle, rules) => (idle ? rules.idleEveryMs : rules.keepsPassed.has(source) ? rules.keepsEveryMs : rules.dropsEveryMs);
+const everyMs = (source, idle, rules, watched) => (watched.has(source) ? rules.dropsEveryMs
+  : idle ? rules.idleEveryMs : rules.keepsPassed.has(source) ? rules.keepsEveryMs : rules.dropsEveryMs);
 
-/* The sources to read now, most overdue first, as many as fit in one run. reads: { source: { at, idle } }. */
-export function due(sources, reads, now, rules = RULES) {
+/* The sources to read now, most overdue first, as many as fit in one run. reads: { source: { at, idle } }.
+   watched: sources carrying someone's trip with pushed alerts on (notify.js), read as often as the quickest. */
+export function due(sources, reads, now, rules = RULES, watched = new Set()) {
   const late = sources
-    .map((s) => { const r = reads[s] || { at: 0, idle: false }; return { s, late: now - r.at - everyMs(s, r.idle, rules) }; })
+    .map((s) => { const r = reads[s] || { at: 0, idle: false }; return { s, late: now - r.at - everyMs(s, r.idle, rules, watched) }; })
     .filter((x) => x.late >= 0)
     .sort((a, b) => b.late - a.late);
   const out = [];
@@ -65,6 +67,16 @@ export function dayType(date) {
   return d === 6 ? 'sat' : d === 0 ? 'sun' : 'wkd';
 }
 
+/* A train's identity across reads and against saved trips: "provider|number|service date", or null for a train
+   with no timetable to date it by. trains are in Amtraker's shape. */
+export function trainKey(t) {
+  const first = Array.isArray(t.stations) ? t.stations[0] : null;
+  if (!first || !t.provider) return null;
+  const start = time(first.schDep || first.schArr);
+  if (isNaN(start)) return null;
+  return `${t.provider}|${String(t.trainNum ?? '')}|${serviceDate(start, first.tz)}`;
+}
+
 /* One read of a source. state: { trips: { key: trip } } from the last read (or undefined); trains: what the source
    reports now, in Amtraker's shape. Returns the new state, the trips that finished (as rows for the runs table),
    and whether anything was running. A trip:
@@ -74,14 +86,11 @@ export function observe(state, trains, now, rules = RULES) {
   const trips = { ...((state && state.trips) || {}) };
   const seenNow = new Set();
   for (const t of trains) {
-    const stations = Array.isArray(t.stations) ? t.stations : [];
-    const first = stations[0];
-    if (!first || !t.provider) continue;
-    const start = time(first.schDep || first.schArr);
-    if (isNaN(start)) continue;
+    const key = trainKey(t);
+    if (!key) continue;
+    const stations = t.stations;
     const num = String(t.trainNum ?? '');
-    const date = serviceDate(start, first.tz);
-    const key = `${t.provider}|${num}|${date}`;
+    const date = key.slice(key.lastIndexOf('|') + 1);
     seenNow.add(key);
     const prev = trips[key];
     const old = new Map(prev ? prev.stops.map((s) => [s[0] + '@' + s[1], s]) : []);

@@ -77,6 +77,8 @@ export class SqlStore {
     await this.db.batch([
       { sql: 'DELETE FROM sessions WHERE user_id = ?', params: [id] },
       { sql: 'DELETE FROM user_data WHERE user_id = ?', params: [id] },
+      { sql: 'DELETE FROM trip_alerts WHERE trip_id IN (SELECT id FROM trips WHERE user_id = ?)', params: [id] },
+      { sql: 'DELETE FROM devices WHERE user_id = ?', params: [id] },
       { sql: 'DELETE FROM trips WHERE user_id = ?', params: [id] },
       { sql: 'DELETE FROM trip_shares WHERE user_id = ?', params: [id] },
       { sql: 'DELETE FROM reset_tokens WHERE user_id = ?', params: [id] },
@@ -136,7 +138,10 @@ export class SqlStore {
   }
   async deleteTrip(userId, id) {
     const gone = (await this.db.run('DELETE FROM trips WHERE user_id = ? AND id = ?', [userId, id])).changes > 0;
-    if (gone) await this.db.run('DELETE FROM trip_shares WHERE trip_id = ?', [id]);
+    if (gone) await this.db.batch([
+      { sql: 'DELETE FROM trip_shares WHERE trip_id = ?', params: [id] },
+      { sql: 'DELETE FROM trip_alerts WHERE trip_id = ?', params: [id] },
+    ]);
     return gone;
   }
   async shareTrip(userId, tripId, token, at) {
@@ -237,6 +242,40 @@ export class SqlStore {
   }
   async deleteAttemptsBefore(time) {
     await this.db.run('DELETE FROM attempts WHERE at < ?', [time]);
+  }
+
+  async putDevice({ token, userId, sessionHash, platform, at }) {
+    // the same phone signed in to another account moves to it, and starts over finding its push environment
+    await this.db.run(`INSERT INTO devices (token, user_id, session_hash, platform, env, created_at, seen_at) VALUES (?, ?, ?, ?, NULL, ?, ?)
+      ON CONFLICT (token) DO UPDATE SET env = CASE WHEN devices.user_id = excluded.user_id THEN devices.env ELSE NULL END,
+      user_id = excluded.user_id, session_hash = excluded.session_hash, platform = excluded.platform, seen_at = excluded.seen_at`,
+    [token, userId, sessionHash, platform, at, at]);
+  }
+  async deleteDevice(userId, token) {
+    return (await this.db.run('DELETE FROM devices WHERE user_id = ? AND token = ?', [userId, token])).changes > 0;
+  }
+  async dropDevice(token) { await this.db.run('DELETE FROM devices WHERE token = ?', [token]); }
+  async setDeviceEnv(token, env) { await this.db.run('UPDATE devices SET env = ? WHERE token = ?', [env, token]); }
+  async listAlertTrips(from, to, now) {
+    const live = `SELECT devices.token, devices.user_id, devices.env FROM devices
+      JOIN sessions ON sessions.token_hash = devices.session_hash AND sessions.user_id = devices.user_id AND sessions.expires_at > ?`;
+    const devices = await this.db.all(live, [now]);
+    if (!devices.length) return [];
+    const byUser = new Map();
+    for (const d of devices) {
+      if (!byUser.has(d.user_id)) byUser.set(d.user_id, []);
+      byUser.get(d.user_id).push({ token: d.token, env: d.env || null });
+    }
+    const users = [...byUser.keys()];
+    const rows = await this.db.all(`SELECT trips.*, trip_alerts.state AS alert_state FROM trips
+      LEFT JOIN trip_alerts ON trip_alerts.trip_id = trips.id
+      WHERE trips.depart_at >= ? AND trips.depart_at <= ? AND trips.user_id IN (${users.map(() => '?').join(', ')})
+      ORDER BY trips.depart_at`, [from, to, ...users]);
+    return rows.map((r) => ({ ...tripRow(r), devices: byUser.get(r.user_id), alertState: r.alert_state ? JSON.parse(r.alert_state) : null }));
+  }
+  async saveTripAlertState(tripId, state, at) {
+    await this.db.run(`INSERT INTO trip_alerts (trip_id, state, updated_at) VALUES (?, ?, ?)
+      ON CONFLICT (trip_id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`, [tripId, JSON.stringify(state), at]);
   }
 
   async getRecorderReads() {

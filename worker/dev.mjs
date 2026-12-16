@@ -29,6 +29,7 @@ const env = {
   ALLOW_LOCALHOST: 'true',   // or served from http://localhost
   ACCOUNTS_STORE: new SqlStore(db),
   MAIL_PROVIDER: 'log',
+  PUSH_PROVIDER: 'log',   // pushed trip alerts are printed (src/push.js)
   SMS_PROVIDER: 'log',   // phone codes are printed here, not texted
   SITE_URL: process.env.SITE_URL,   // set below to this server's own address unless given
 };

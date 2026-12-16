@@ -42,6 +42,9 @@ test('due: the most overdue sources first, as many as fit in a run, each at its 
   assert.deepEqual(due(['LI', 'MN'], {}, T0), ['LI']);
   // nothing running at the last read: read only every 15 min
   assert.deepEqual(due(['ME'], { ME: { at: T0 - 6 * min, idle: true } }, T0), []);
+  // a source carrying a trip someone gets emailed alerts for is read every 5 min, even one that keeps passed stops
+  assert.deepEqual(due(['LI'], reads, T0, undefined, new Set(['LI'])), ['LI']);
+  assert.deepEqual(due(['ME'], { ME: { at: T0 - 6 * min, idle: true } }, T0, undefined, new Set(['ME'])), ['ME']);
 });
 
 test('dayType: weekday, Saturday, Sunday', () => {

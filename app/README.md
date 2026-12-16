@@ -43,9 +43,15 @@ The page checks `IN_APP` (true only inside the app) for the few things that work
   leaves their station in 10 minutes, it's 10 or more minutes late (and again when that changes by 10), it has caught
   up, it's cancelled, or it's 5 minutes from their stop. The app asks to send them when someone saves their first
   trip; Settings > "Alerts for my trips" turns them off and on. Tapping one opens the train. The rules are
-  `../worker/src/alerts.js`, which `build.mjs` copies in, so the worker can later send the same alerts as push
-  notifications. Until then, the timed ones (leaving, arriving) are handed to the phone ahead of time and come even
-  with the app closed, at the last times the app knew. Delays and cancellations are only noticed while it's open.
+  `../worker/src/alerts.js`, which `build.mjs` copies in. The timed ones (leaving, arriving) are handed to the phone
+  ahead of time and come even with the app closed, at the last times the app knew.
+- **Pushed trip alerts** (`@capacitor/push-notifications`, iPhone only for now): delays, cancellations and catching up
+  come from the worker as push notifications, so they arrive with the app closed (`../worker/src/notify.js`,
+  `push.js`). Turning on "Alerts for my trips" registers the phone with the worker; signing out stops its pushes.
+  Needs the push entitlement (`aps-environment` in `App.entitlements`) and, on the worker, an APNs key
+  (`PUSH_PROVIDER = "apns"`, see `../.env.example`). Until the worker can push, the app notices delays itself while
+  it's open, as before. To try a push in the Simulator: `xcrun simctl push booted io.github.sm3625.trackside file.apns`
+  with `{"aps":{"alert":{"title":"…","body":"…"}},"trip":"<trip id>"}`.
 - **Android's back button** steps back through dialogs and screens, as Escape does on the web, then leaves the app.
 - **The status bar's** icons follow the theme picked in Settings (Light, Dark or Auto) rather than the phone's, so they
   stay readable over the map.

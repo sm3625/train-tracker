@@ -58,6 +58,19 @@
      addAttempt(bucket, at)
      deleteAttemptsBefore(time)
 
+   Pushed trip alerts (src/notify.js, src/push.js):
+     putDevice({ token, userId, sessionHash, platform, at })  a phone's push token, tied to the session that sent it;
+                                                              the same token from another account moves to it
+     deleteDevice(userId, token) -> boolean                   that phone wants no more alerts
+     dropDevice(token)                                        the push service refused the token
+     setDeviceEnv(token, 'production' | 'sandbox')            which APNs environment the token belongs to
+     listAlertTrips(from, to, now) -> [trip + { devices: [{ token, env }], alertState }]
+                                                              trips departing in [from, to] whose owner has a phone
+                                                              registered by a session still signed in at now;
+                                                              alertState is what saveTripAlertState() last kept, or null
+     saveTripAlertState(tripId, state, at)                    deleteTrip() and deleteUser() drop it too;
+                                                              deleteUser() drops the account's devices
+
    The delay recorder's tables (src/delays.js), in the same database though nothing in them is about people:
      getRecorderReads() -> { [source]: { at, idle } }         when each source was last read
      getRecorderState(source) -> state | null                 the trips under way, as observe() left them

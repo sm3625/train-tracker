@@ -31,6 +31,11 @@ MAIL_PROVIDER = ""
 # without a code, so anyone could claim any US or Canada number.
 SMS_PROVIDER = ""
 MAIL_FROM = "Trackside <noreply@example.com>"
+# Push notifications about saved trips (src/push.js, src/notify.js): "apns" sends them through Apple, with the key
+# from ../.env (APNS_KEY_FILE and APNS_KEY_ID, stored as secrets by `npm run deploy`). Left empty, as now, nothing is
+# pushed, and the app keeps showing delay alerts itself while it's open.
+PUSH_PROVIDER = "apns"
+APNS_TEAM_ID = "KU7G7BJ878"
 # Sign-up emails a 6-digit code whenever email can be sent (the provider's key set, MAIL_FROM a real sender), so
 # signing up never reveals which emails have accounts. Set EMAIL_VERIFY = "off" to make accounts without a code.
 

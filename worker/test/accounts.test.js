@@ -556,3 +556,26 @@ test('feedback, signed in or not', async () => {
   for (let i = 0; i < 7; i++) await call('POST', '/v1/feedback', { body: { message: 'again' } });
   assert.equal((await call('POST', '/v1/feedback', { body: { message: 'one too many' } })).status, 429);
 });
+
+test('a phone registers for pushed trip alerts, and stops on sign-out or removal', async () => {
+  const { call, env } = server();
+  const { token } = (await call('POST', '/v1/auth/signup', { body: creds })).body;
+  const phone = 'AB'.repeat(32);
+  assert.equal((await call('PUT', '/v1/me/devices', { body: { token: phone, platform: 'ios' } })).status, 401);
+  assert.equal((await call('PUT', '/v1/me/devices', { token, body: { token: 'not hex', platform: 'ios' } })).body.error.code, 'bad_token');
+  assert.equal((await call('PUT', '/v1/me/devices', { token, body: { token: phone, platform: 'android' } })).body.error.code, 'bad_platform');
+  const ok = await call('PUT', '/v1/me/devices', { token, body: { token: phone, platform: 'ios' } });
+  assert.deepEqual([ok.status, ok.body], [200, { push: false }], 'no APNs key here: the app keeps its own alerts');
+  env.PUSHER = { send: async () => ({ status: 'sent' }) };
+  assert.deepEqual((await call('PUT', '/v1/me/devices', { token, body: { token: phone, platform: 'ios' } })).body, { push: true });
+
+  const store = env.ACCOUNTS_STORE, now = Date.now();
+  await call('POST', '/v1/me/trips', { token, body: { provider: 'Amtrak', num: '171', date: new Date(now).toISOString().slice(0, 10), route: 'Northeast Regional',
+    from: { code: 'NYP', name: 'New York', at: now + 3600000, tz: 'America/New_York' }, to: { code: 'BOS', name: 'Boston', at: now + 4 * 3600000, tz: 'America/New_York' } } });
+  assert.deepEqual((await store.listAlertTrips(0, now + 1e8, now))[0].devices, [{ token: phone.toLowerCase(), env: null }]);
+  assert.equal((await call('DELETE', `/v1/me/devices/${phone}`, { token })).status, 204);
+  assert.deepEqual(await store.listAlertTrips(0, now + 1e8, now), []);
+  await call('PUT', '/v1/me/devices', { token, body: { token: phone, platform: 'ios' } });
+  await call('POST', '/v1/auth/logout', { token });
+  assert.deepEqual(await store.listAlertTrips(0, now + 1e8, now), [], 'signed out: no pushes');
+});
