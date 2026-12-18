@@ -2604,7 +2604,8 @@ const zoom = d3.zoom()
     positionAll();
     hideTip();
   })
-  .on('end', () => { clearTimeout(saveViewTimer); saveViewTimer = setTimeout(saveView, 400); });
+  .on('start', () => holdBasemap(true))
+  .on('end', () => { holdBasemap(false); clearTimeout(saveViewTimer); saveViewTimer = setTimeout(saveView, 400); });
 svg.call(zoom);
 svg.on('click', (e) => {
   if (e.defaultPrevented) return;
@@ -3236,13 +3237,32 @@ function updateBasemapStyle(force) {
   baseStyleKey = key;
   ml.setStyle(baseStyleUrl(), { diff: false });
 }
+/* While a pinch, scroll or zoom animation is under way, the basemap stays at the zoom it started at and is
+   stretched with CSS to match, so MapLibre doesn't fetch a set of tiles for every level the gesture passes
+   through. On a slow connection those in-between requests crowded out the tiles for where the gesture ends.
+   Zooming out follows at once (the canvas can't be shrunk without showing its edges), and the hold gives way
+   after HOLD_LEVELS so the stretched image doesn't get too blurry. */
+const HOLD_LEVELS = 2;
+let baseHold = false, baseZ = null;
+function holdBasemap(on) {
+  baseHold = on;
+  baseZ = null;
+  if (!on) syncBasemap();
+}
 function syncBasemap() {
   if (!ml || !fitted) return;
   const { w, h } = mapSize();
   const ll = projection.invert(T.invert([w / 2, h / 2]));
   if (!ll || !isFinite(ll[0])) return;
   // d3's Mercator world is 2πs wide at k = 1; MapLibre's is 512·2^zoom
-  ml.jumpTo({ center: [ll[0], Math.max(-85, Math.min(85, ll[1]))], zoom: Math.log2(T.k * projection.scale() * 2 * Math.PI / 512) });
+  const z = Math.log2(T.k * projection.scale() * 2 * Math.PI / 512);
+  if (!baseHold) baseZ = z;
+  else if (baseZ === null || z < baseZ || z - baseZ > HOLD_LEVELS) baseZ = z;
+  // Mercator zoom is a pure scale about the centre, so stretching the canvas about its centre lines it up exactly
+  const s = 2 ** (z - baseZ), el = ml.getContainer();
+  const tf = s > 1.001 ? `scale(${s})` : '';
+  if (el.style.transform !== tf) el.style.transform = tf;
+  ml.jumpTo({ center: [ll[0], Math.max(-85, Math.min(85, ll[1]))], zoom: baseZ });
 }
 
 /* ---------------- scale bar ---------------- */
