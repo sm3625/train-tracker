@@ -1364,6 +1364,9 @@ select:focus-visible { box-shadow: var(--ring); outline: none; }
   .progress-overlay { top: calc(56px + env(safe-area-inset-top, 0px)); }
   .side { height: calc(100% - 52px - env(safe-area-inset-top, 0px)); }
   .regions, .maptools { top: calc(8px + env(safe-area-inset-top, 0px)); }
+  /* a camera at the side of the screen (iPhone Duo, closed) sets a side inset instead of a top one */
+  .regions { margin-left: calc(env(safe-area-inset-left, 0px) - 12px); margin-right: calc(env(safe-area-inset-right, 0px) - 12px); }
+  .maptools, .zoom { margin-right: env(safe-area-inset-right, 0px); }
   /* both end above the home indicator; Map style opens below its button, which the status bar pushes down */
   .settings, .layers { left: 12px; right: 12px; width: auto; max-height: calc(var(--app-h, 100dvh) - 120px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto; }
   .layers { position: fixed; top: calc(60px + env(safe-area-inset-top, 0px)); }
