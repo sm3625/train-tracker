@@ -337,6 +337,158 @@ test('friends and their trips', async () => {
   assert.deepEqual(await friends(ann), { friends: [], incoming: [], outgoing: [] });
 });
 
+test('blocking: ends the friendship, hides people from each other, and can be undone', async () => {
+  const { call, setPhone } = server();
+  const sign = async (name, ip) => (await call('POST', '/v1/auth/signup', { ip, body: { email: name + '@example.com', password: creds.password, username: name } })).body.token;
+  const ann = await sign('ann', '1.1.1.1'), ben = await sign('ben', '2.2.2.2'), cat = await sign('cat', '3.3.3.3');
+  const friends = async (token) => (await call('GET', '/v1/me/friends', { token })).body;
+  const blocks = async (token) => (await call('GET', '/v1/me/blocks', { token })).body;
+  const day = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+  const at = Date.parse(day + 'T19:00:00Z');
+  const trip = (num) => ({ provider: 'Amtrak', num, date: day, route: 'California Zephyr',
+    from: { code: 'CHI', name: 'Chicago Union Station', at, tz: 'America/Chicago' },
+    to: { code: 'DEN', name: 'Denver', at: at + 18 * 3600000, tz: 'America/Denver' } });
+
+  assert.equal((await call('POST', '/v1/me/blocks', { body: { username: 'ben' } })).status, 401);
+  assert.equal((await call('GET', '/v1/me/blocks')).status, 401);
+  assert.equal((await call('POST', '/v1/me/blocks', { token: ann, body: { username: 'ghost' } })).status, 404);
+  assert.equal((await call('POST', '/v1/me/blocks', { token: ann, body: { username: 'ann' } })).body.error.code, 'self');
+  assert.deepEqual(await blocks(ann), { blocks: [] });
+
+  // ann and ben are friends, cat has asked ann, and ben has a trip
+  await call('POST', '/v1/me/friends', { token: ann, body: { username: 'ben' } });
+  await call('POST', '/v1/me/friends', { token: ben, body: { username: 'ann' } });
+  await call('POST', '/v1/me/friends', { token: cat, body: { username: 'ann' } });
+  await call('POST', '/v1/me/trips', { token: ben, body: trip('5') });
+  await call('POST', '/v1/me/trips', { token: ann, body: trip('7') });
+  assert.equal((await call('GET', '/v1/me/friends/trips', { token: ann })).body.trips.length, 1);
+
+  // blocking a friend: 204, the friendship goes, and neither sees the other's trips
+  assert.equal((await call('POST', '/v1/me/blocks', { token: ann, body: { username: '@Ben' } })).status, 204);
+  assert.equal((await call('POST', '/v1/me/blocks', { token: ann, body: { username: 'ben' } })).status, 204);   // twice is fine
+  assert.deepEqual((await friends(ann)).friends, []);
+  assert.deepEqual((await friends(ben)).friends, []);
+  assert.deepEqual((await call('GET', '/v1/me/friends/trips', { token: ann })).body.trips, []);
+  assert.deepEqual((await call('GET', '/v1/me/friends/trips', { token: ben })).body.trips, []);
+  assert.deepEqual((await blocks(ann)).blocks.map((b) => b.username), ['ben']);
+  assert.ok(Number.isFinite((await blocks(ann)).blocks[0].at));
+  assert.deepEqual((await blocks(ben)).blocks, []);   // the person blocked has nothing to see
+  assert.equal(JSON.stringify(await friends(ben)).includes('ann'), false);
+
+  // blocking someone who only asked: the request goes
+  assert.equal((await call('POST', '/v1/me/blocks', { token: ann, body: { username: 'cat' } })).status, 204);
+  assert.deepEqual((await friends(ann)).incoming, []);
+  assert.deepEqual((await friends(cat)).outgoing, []);
+
+  // the blocked can't ask the blocker, but the answer doesn't say so and nothing is kept
+  const tried = await call('POST', '/v1/me/friends', { token: ben, body: { username: 'ann' } });
+  assert.equal(tried.status, 201);
+  assert.deepEqual(tried.body, { status: 'pending', username: 'ann' });
+  assert.deepEqual((await friends(ann)).incoming, []);
+  assert.deepEqual((await friends(ben)).outgoing, []);
+  // the blocker can't ask the person they blocked until they unblock
+  assert.equal((await call('POST', '/v1/me/friends', { token: ann, body: { username: 'ben' } })).body.error.code, 'blocked');
+
+  // contact matches leave out the blocker, and the blocked too, for the blocker
+  await setPhone(ann, '+15551230001');
+  await setPhone(ben, '+15551230002');
+  await setPhone(cat, '+15551230003');
+  const book = await Promise.all(['+15551230001', '+15551230002', '+15551230003'].map(sha));
+  const match = async (token) => (await call('POST', '/v1/me/friends/match', { token, body: { phoneHashes: book } })).body.matches.map((m) => m.username).sort();
+  assert.deepEqual(await match(ben), ['cat']);    // no ann
+  assert.deepEqual(await match(cat), ['ben']);    // no ann
+  assert.deepEqual(await match(ann), []);         // no ben or cat
+  const byNumber = await call('POST', '/v1/me/friends', { token: ben, body: { phoneHash: book[0] } });
+  assert.equal(byNumber.body.status, 'pending');
+  assert.deepEqual((await friends(ann)).incoming, []);
+
+  // unblock: back to normal, though the friendship doesn't come back by itself
+  assert.equal((await call('DELETE', '/v1/me/blocks/ben', { token: ann })).status, 204);
+  assert.equal((await call('DELETE', '/v1/me/blocks/ben', { token: ann })).status, 404);
+  assert.equal((await call('DELETE', '/v1/me/blocks/nobody', { token: ann })).status, 404);
+  assert.deepEqual((await blocks(ann)).blocks.map((b) => b.username), ['cat']);
+  assert.deepEqual(await match(ben), ['ann', 'cat']);
+  assert.equal((await call('POST', '/v1/me/friends', { token: ben, body: { username: 'ann' } })).body.status, 'pending');
+  assert.deepEqual((await friends(ann)).incoming.map((f) => f.username), ['ben']);
+  assert.equal((await call('POST', '/v1/me/friends', { token: ann, body: { username: 'ben' } })).body.status, 'accepted');
+  assert.equal((await call('GET', '/v1/me/friends/trips', { token: ann })).body.trips.length, 1);
+});
+
+test('reports are kept for the operator, and can block in the same request', async () => {
+  const { env, call } = server();
+  const sign = async (name, ip) => (await call('POST', '/v1/auth/signup', { ip, body: { email: name + '@example.com', password: creds.password, username: name } })).body.token;
+  const ann = await sign('ann', '1.1.1.1'), ben = await sign('ben', '2.2.2.2'), cat = await sign('cat', '3.3.3.3');
+  const report = (token, body) => call('POST', '/v1/me/reports', { token, body });
+
+  assert.equal((await report(undefined, { username: 'ben', reason: 'spam' })).status, 401);
+  assert.equal((await report(ann, { username: 'ghost', reason: 'spam' })).status, 404);
+  assert.equal((await report(ann, { username: 'ann', reason: 'spam' })).body.error.code, 'self');
+  assert.equal((await report(ann, { username: 'ben', reason: 'rude' })).body.error.code, 'bad_report');
+  assert.equal((await report(ann, { username: 'ben' })).body.error.code, 'bad_report');
+  assert.equal((await report(ann, { username: 'ben', reason: 'spam', details: 'x'.repeat(1001) })).status, 400);
+  assert.deepEqual(await env.ACCOUNTS_STORE.listReports(10), []);
+
+  await call('POST', '/v1/me/friends', { token: ann, body: { username: 'ben' } });
+  const ok = await report(ann, { username: '@Ben', reason: 'harassment', details: '  Keeps sending requests  ' });
+  assert.equal(ok.status, 202);
+  assert.deepEqual((await call('GET', '/v1/me/blocks', { token: ann })).body.blocks, []);   // reporting alone doesn't block
+  assert.equal((await report(ann, { username: 'ben', reason: 'username', block: true })).status, 202);
+  assert.deepEqual((await call('GET', '/v1/me/blocks', { token: ann })).body.blocks.map((b) => b.username), ['ben']);
+  assert.deepEqual((await call('GET', '/v1/me/friends', { token: ann })).body.outgoing, []);
+  await report(cat, { username: 'ben', reason: 'other' });
+
+  const [catReport, second, first] = await env.ACCOUNTS_STORE.listReports(10);
+  assert.equal(first.reason, 'harassment');
+  assert.equal(first.details, 'Keeps sending requests');
+  assert.equal(second.details, null);
+  assert.equal(catReport.reason, 'other');
+  assert.ok(first.reporterId && first.reportedId && first.reporterId !== first.reportedId);
+  assert.equal(JSON.stringify(ok.body).includes('ben'), false);   // nothing about the report comes back
+
+  // reports per account per hour are capped
+  for (let i = 0; i < 8; i++) await report(ann, { username: 'cat', reason: 'spam' });
+  assert.equal((await report(ann, { username: 'cat', reason: 'spam' })).status, 429);
+});
+
+test('a report is emailed to REPORTS_EMAIL when it is set', async () => {
+  const { env, call, sent } = server();
+  const signup = async (email, username) => (await call('POST', '/v1/auth/signup', { body: { email, password: creds.password, username } })).body.token;
+  const ann = await signup('ann@example.com', 'ann');
+  await signup('ben@example.com', 'ben');
+  sent.length = 0;
+  await call('POST', '/v1/me/reports', { token: ann, body: { username: 'ben', reason: 'spam' } });
+  assert.equal(sent.length, 0);   // no address, no email
+  env.REPORTS_EMAIL = 'ops@example.com';
+  assert.equal((await call('POST', '/v1/me/reports', { token: ann, body: { username: 'ben', reason: 'harassment', details: 'Sends <b>rude</b> requests', block: true } })).status, 202);
+  assert.equal(sent.length, 1);
+  const [m] = sent;
+  assert.equal(m.to, 'ops@example.com');
+  assert.match(m.subject, /@ben/);
+  assert.match(m.subject, /Harassment/);
+  assert.match(m.text, /By: @ann .*also blocked them/);
+  assert.match(m.text, /Details: Sends <b>rude<\/b> requests/);
+  assert.ok(m.html.includes('&lt;b&gt;rude&lt;/b&gt;') && !m.html.includes('<b>rude</b>'));   // what people write is escaped
+});
+
+test('deleting an account deletes its blocks and the reports by or about it', async () => {
+  const { env, call } = server();
+  const sign = async (name, ip) => (await call('POST', '/v1/auth/signup', { ip, body: { email: name + '@example.com', password: creds.password, username: name } })).body.token;
+  const ann = await sign('ann', '1.1.1.1'), ben = await sign('ben', '2.2.2.2'), cat = await sign('cat', '3.3.3.3');
+  await call('POST', '/v1/me/reports', { token: ann, body: { username: 'ben', reason: 'spam', block: true } });
+  await call('POST', '/v1/me/reports', { token: ben, body: { username: 'cat', reason: 'spam', block: true } });
+  await call('POST', '/v1/me/reports', { token: cat, body: { username: 'ann', reason: 'other', block: true } });
+  assert.equal((await env.ACCOUNTS_STORE.listReports(10)).length, 3);
+
+  await call('DELETE', '/v1/me', { token: ben, body: { password: creds.password } });   // ann's block of ben, ben's of cat
+  assert.deepEqual((await call('GET', '/v1/me/blocks', { token: ann })).body.blocks, []);
+  assert.deepEqual((await env.ACCOUNTS_STORE.listReports(10)).map((r) => r.reason), ['other']);   // only cat's, about ann
+  assert.deepEqual((await call('GET', '/v1/me/blocks', { token: cat })).body.blocks.map((b) => b.username), ['ann']);
+  await call('DELETE', '/v1/me', { token: ann, body: { password: creds.password } });   // cat's block of ann, the report about her
+  assert.deepEqual((await call('GET', '/v1/me/blocks', { token: cat })).body.blocks, []);
+  assert.deepEqual(await env.ACCOUNTS_STORE.listReports(10), []);
+  assert.deepEqual(await env.ACCOUNTS_STORE.listBlockedIds('u-anyone'), []);
+});
+
 const sha = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
 test('phone numbers: set, find by number, match contacts', async () => {

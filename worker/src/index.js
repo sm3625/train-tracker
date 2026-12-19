@@ -9,7 +9,7 @@
    It also serves Trackside accounts (/v1/auth/…, /v1/me…): see accounts.js.
 
    Every minute (wrangler.toml [triggers]) it records how late trains ran, for typical delays: see recordDelays()
-   below, delays.js and docs/delay-history-plan.md.
+   below and delays.js.
 */
 import { decodeFeed } from './gtfsrt.js';
 import { corsHeaders, json } from './http.js';

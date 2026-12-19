@@ -1,6 +1,6 @@
 /* The delay recorder's rules: which railroads to read this minute, and how each read updates the trips under way.
    Pure functions with no I/O, so they're tested on recorded feeds alone; recordDelays() in index.js does the
-   reading and writing. See docs/delay-history-plan.md.
+   reading and writing.
 
    Workers Free allows 10 ms of CPU per run, so the recorder runs every minute and reads only as many of the most
    overdue sources as fit in a run's budget. How often each is read depends on its feed:

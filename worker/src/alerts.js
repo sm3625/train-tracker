@@ -5,8 +5,8 @@
    - on the phone, today: app/build.mjs copies this file into the app, and index.html shows the results as local
      notifications (`tripAlerts` in index.html).
    - in this worker, later: a scheduled job that loads trips, builds the same snapshots from the feeds, keeps each
-     trip's `state` in the database and sends the events as push notifications (Phase 2 of
-     docs/implementation-plan.md). Nothing in the worker imports this file yet.
+     trip's `state` in the database and sends the events as push notifications.
+     Nothing in the worker imports this file yet.
 
    The flow, wherever it runs:
      snap = snapshot(train, trip)                  what the live train means for this trip (null: not found in it)

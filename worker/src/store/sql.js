@@ -86,6 +86,8 @@ export class SqlStore {
       { sql: 'DELETE FROM profiles WHERE user_id = ?', params: [id] },
       { sql: 'DELETE FROM phones WHERE user_id = ?', params: [id] },
       { sql: 'DELETE FROM feedback WHERE user_id = ?', params: [id] },
+      { sql: 'DELETE FROM blocks WHERE blocker_id = ? OR blocked_id = ?', params: [id, id] },
+      { sql: 'DELETE FROM reports WHERE reporter_id = ? OR reported_id = ?', params: [id, id] },
       { sql: 'DELETE FROM users WHERE id = ?', params: [id] },
     ]);
   }
@@ -187,6 +189,38 @@ export class SqlStore {
       LEFT JOIN profiles p ON p.user_id = t.user_id
       WHERE t.depart_at >= ? ORDER BY t.depart_at`, [userId, userId, since]);
     return rows.map((r) => ({ ...tripRow(r), username: r.friend_username || null }));
+  }
+
+  async addBlock(blockerId, blockedId, at) {
+    await this.db.batch([
+      { sql: 'INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?) ON CONFLICT (blocker_id, blocked_id) DO NOTHING', params: [blockerId, blockedId, at] },
+      { sql: 'DELETE FROM friendships WHERE (requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?)', params: [blockerId, blockedId, blockedId, blockerId] },
+    ]);
+  }
+  async deleteBlock(blockerId, blockedId) {
+    return (await this.db.run('DELETE FROM blocks WHERE blocker_id = ? AND blocked_id = ?', [blockerId, blockedId])).changes > 0;
+  }
+  async hasBlock(blockerId, blockedId) {
+    return (await this.db.all('SELECT 1 AS x FROM blocks WHERE blocker_id = ? AND blocked_id = ?', [blockerId, blockedId])).length > 0;
+  }
+  async listBlocks(userId) {
+    const rows = await this.db.all(`SELECT b.blocked_id, b.created_at, p.username FROM blocks b
+      JOIN profiles p ON p.user_id = b.blocked_id WHERE b.blocker_id = ? ORDER BY p.username`, [userId]);
+    return rows.map((r) => ({ userId: r.blocked_id, username: r.username, at: Number(r.created_at) }));
+  }
+  async listBlockedIds(userId) {
+    const rows = await this.db.all(`SELECT blocked_id AS id FROM blocks WHERE blocker_id = ?
+      UNION SELECT blocker_id AS id FROM blocks WHERE blocked_id = ?`, [userId, userId]);
+    return rows.map((r) => r.id);
+  }
+
+  async addReport(r) {
+    await this.db.run('INSERT INTO reports (id, reporter_id, reported_id, reason, details, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [r.id, r.reporterId, r.reportedId, r.reason, r.details || null, r.createdAt]);
+  }
+  async listReports(limit) {
+    const rows = await this.db.all('SELECT * FROM reports ORDER BY created_at DESC LIMIT ?', [limit]);
+    return rows.map((r) => ({ id: r.id, reporterId: r.reporter_id, reportedId: r.reported_id, reason: r.reason, details: r.details || null, createdAt: Number(r.created_at) }));
   }
 
   async putPendingSignup(p) {

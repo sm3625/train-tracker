@@ -1,4 +1,4 @@
-/* Home: the rider's current or next trip first (Phase 1 of docs/implementation-plan.md). */
+/* Home: the rider's current or next trip first. */
 import { test, expect } from '@playwright/test';
 import { openSite, openSheet, signUp, addRunningTrip } from './helpers.mjs';
 

@@ -32,7 +32,7 @@ const env = await loadEnv();
 const token = env.GITHUB_TOKEN;
 const repo = env.GITHUB_REPO || 'sm3625/train-tracker';
 const branch = env.GITHUB_BRANCH || 'main';
-const files = (env.DEPLOY_FILES || 'index.html').split(',').map((f) => f.trim()).filter(Boolean);
+const files = (env.DEPLOY_FILES || 'index.html,privacy.html').split(',').map((f) => f.trim()).filter(Boolean);
 const message = process.argv.slice(2).join(' ') || `Update Trackside (${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC)`;
 
 if (!token) {

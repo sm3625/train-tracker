@@ -1,4 +1,4 @@
--- The delay recorder (src/delays.js; docs/delay-history-plan.md). Public timetable data only: nothing about riders.
+-- The delay recorder (src/delays.js). Public timetable data only: nothing about riders.
 
 -- One row per finished trip, written once when it leaves its feed. Kept 90 days.
 CREATE TABLE IF NOT EXISTS runs (

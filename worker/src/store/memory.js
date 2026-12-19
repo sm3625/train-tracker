@@ -14,6 +14,8 @@ export class MemoryStore {
     this.shares = new Map();     // token -> tripId
     this.resets = new Map();     // tokenHash -> reset token
     this.friendships = [];       // [{ requesterId, addresseeId, status, createdAt, acceptedAt }]
+    this.blocks = [];            // [{ blockerId, blockedId, createdAt }]
+    this.reports = [];           // [report], oldest first
     this.pending = new Map();    // email -> pending sign-up
     this.feedback = [];          // [feedback], oldest first
     this.runs = new Map();       // provider|num|date -> recorded trip
@@ -56,6 +58,8 @@ export class MemoryStore {
     for (const [k, tripId] of this.shares) if (!this.trips.has(tripId)) this.shares.delete(k);
     for (const [k, r] of this.resets) if (r.userId === id) this.resets.delete(k);
     this.feedback = this.feedback.filter((f) => f.userId !== id);
+    this.blocks = this.blocks.filter((b) => b.blockerId !== id && b.blockedId !== id);
+    this.reports = this.reports.filter((r) => r.reporterId !== id && r.reportedId !== id);
   }
 
   async createSession(s) { this.sessions.set(s.tokenHash, { ...s }); }
@@ -134,6 +138,29 @@ export class MemoryStore {
       .sort((a, b) => a.departAt - b.departAt)
       .map((t) => ({ ...t, username: (this.users.get(t.userId) || {}).username || null })));
   }
+
+  async addBlock(blockerId, blockedId, at) {
+    if (!this.blocks.some((b) => b.blockerId === blockerId && b.blockedId === blockedId)) this.blocks.push({ blockerId, blockedId, createdAt: at });
+    await this.deleteFriendship(blockerId, blockedId);
+  }
+  async deleteBlock(blockerId, blockedId) {
+    const before = this.blocks.length;
+    this.blocks = this.blocks.filter((b) => !(b.blockerId === blockerId && b.blockedId === blockedId));
+    return this.blocks.length < before;
+  }
+  async hasBlock(blockerId, blockedId) { return this.blocks.some((b) => b.blockerId === blockerId && b.blockedId === blockedId); }
+  async listBlocks(userId) {
+    return this.blocks.filter((b) => b.blockerId === userId && (this.users.get(b.blockedId) || {}).username)
+      .map((b) => ({ userId: b.blockedId, username: this.users.get(b.blockedId).username, at: b.createdAt }))
+      .sort((a, b) => (a.username < b.username ? -1 : a.username > b.username ? 1 : 0));
+  }
+  async listBlockedIds(userId) {
+    return [...new Set(this.blocks.filter((b) => b.blockerId === userId || b.blockedId === userId)
+      .map((b) => (b.blockerId === userId ? b.blockedId : b.blockerId)))];
+  }
+
+  async addReport(r) { this.reports.push({ ...copy(r), details: r.details || null }); }
+  async listReports(limit) { return copy(this.reports.slice().sort((a, b) => b.createdAt - a.createdAt).slice(0, limit)); }
 
   async putPendingSignup(p) { this.pending.set(p.email, { ...copy(p), username: p.username || null, attempts: 0 }); }
   async getPendingSignup(email) { return copy(this.pending.get(email) || null); }

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Which railroads' feeds keep the times of stops a train has passed? The delay recorder (src/delays.js) reads those
-// railroads rarely and the others often, so this decides how it's tuned. See docs/delay-history-plan.md.
+// railroads rarely and the others often, so this decides how it's tuned.
 //
 //   node local/survey-feeds.mjs [hours=24] [out=survey.json]
 //

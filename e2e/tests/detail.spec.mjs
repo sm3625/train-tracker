@@ -1,4 +1,4 @@
-/* The train page, ordered for passengers (Phase 1 of docs/implementation-plan.md). */
+/* The train page, ordered for passengers. */
 import { test, expect } from '@playwright/test';
 import { openSite, openSheet, addRunningTrip } from './helpers.mjs';
 

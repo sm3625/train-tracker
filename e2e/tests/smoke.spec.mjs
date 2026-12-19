@@ -53,6 +53,44 @@ test('the Friends dialog opens for a signed-in rider', async ({ page }) => {
   await expect(page.locator('#frMe')).toHaveText('@' + name);
 });
 
+test('blocking and reporting from the Friends dialog', async ({ page }) => {
+  await openSite(page);
+  const me = await signUp(page);
+  // someone else asks to be friends, straight through the worker's API
+  const api = 'http://localhost:8787', headers = { Origin: 'http://localhost:4173' };
+  const pw = 'zephyr-to-emeryville', pest = 'pest' + (Date.now() % 1e6), spam = 'spam' + (Date.now() % 1e6);
+  for (const name of [pest, spam]) {
+    const { token } = await (await page.request.post(api + '/v1/auth/signup', { headers, data: { email: name + '@example.com', password: pw, username: name } })).json();
+    await page.request.post(api + '/v1/me/friends', { headers: { ...headers, Authorization: 'Bearer ' + token }, data: { username: me } });
+  }
+  await page.locator('#friendsBtn').click();
+  await expect(page.locator('#frPeople .fr-row')).toHaveCount(2);
+
+  // report one, and block them with it
+  await page.getByRole('button', { name: 'Report @' + spam }).click();
+  await expect(page.locator('#frTitle')).toHaveText('Report @' + spam);
+  await page.locator('#frReportForm button[type=submit]').click();
+  await expect(page.locator('#frReportForm .acct-err')).toHaveText('Choose a reason.');
+  await page.locator('#frReportForm select').selectOption('spam');
+  await page.locator('#frReportForm .check').click();
+  await page.locator('#frReportForm button[type=submit]').click();
+  await expect(page.locator('#frTitle')).toHaveText('Friends');
+  await expect(page.locator('#frPeople .fr-row')).toHaveCount(1);
+
+  // block the other, after a look at what it does
+  await page.getByRole('button', { name: 'Block @' + pest }).click();
+  await expect(page.locator('#frTitle')).toHaveText('Block @' + pest + '?');
+  await page.locator('#frBlockForm button[type=submit]').click();
+  await expect(page.locator('#frPeople .fr-row')).toHaveCount(0);
+
+  // both are listed under Blocked people, and Unblock removes one
+  await page.locator('#frBlockedOpen').click();
+  await expect(page.locator('#frBlockedList .fr-row')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Unblock @' + pest }).click();
+  await expect(page.locator('#frBlockedList .fr-row')).toHaveCount(1);
+  await expect(page.locator('#frBlockedList')).toContainText('@' + spam);
+});
+
 test('phones get the bottom sheet and the header buttons', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'phone layout only');
   await openSite(page);

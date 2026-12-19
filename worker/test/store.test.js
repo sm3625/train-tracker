@@ -253,6 +253,40 @@ for (const [name, make] of Object.entries(ADAPTERS)) {
     assert.deepEqual((await s.listFeedback(10)).map((f) => f.id), ['f2']);
   });
 
+  test(`${name}: blocks and reports`, async () => {
+    const s = make();
+    for (const [n, u] of [[1, 'ann'], [2, 'ben'], [3, 'cat']]) await s.createUser({ ...user(n), username: u });
+    await s.addFriendRequest({ requesterId: 'u1', addresseeId: 'u2', createdAt: 10 });
+    await s.acceptFriendRequest('u1', 'u2', 20);
+    await s.addFriendRequest({ requesterId: 'u3', addresseeId: 'u1', createdAt: 30 });
+    await s.addBlock('u2', 'u1', 40);   // either side may block; the friendship goes both ways
+    await s.addBlock('u2', 'u1', 50);   // again: nothing changes
+    await s.addBlock('u1', 'u3', 60);
+    assert.equal(await s.getFriendship('u1', 'u2'), null);
+    assert.equal(await s.getFriendship('u1', 'u3'), null);
+    assert.equal(await s.hasBlock('u2', 'u1'), true);
+    assert.equal(await s.hasBlock('u1', 'u2'), false);
+    assert.deepEqual(await s.listBlocks('u2'), [{ userId: 'u1', username: 'ann', at: 40 }]);
+    assert.deepEqual(await s.listBlocks('u1'), [{ userId: 'u3', username: 'cat', at: 60 }]);
+    assert.deepEqual((await s.listBlockedIds('u1')).sort(), ['u2', 'u3']);
+    assert.deepEqual(await s.listBlockedIds('u3'), ['u1']);
+    assert.equal(await s.deleteBlock('u2', 'u1'), true);
+    assert.equal(await s.deleteBlock('u2', 'u1'), false);
+    assert.deepEqual(await s.listBlockedIds('u2'), []);
+
+    await s.addReport({ id: 'r1', reporterId: 'u1', reportedId: 'u2', reason: 'spam', details: 'Too many', createdAt: 1 });
+    await s.addReport({ id: 'r2', reporterId: 'u3', reportedId: 'u1', reason: 'other', details: null, createdAt: 2 });
+    assert.deepEqual(await s.listReports(10), [
+      { id: 'r2', reporterId: 'u3', reportedId: 'u1', reason: 'other', details: null, createdAt: 2 },
+      { id: 'r1', reporterId: 'u1', reportedId: 'u2', reason: 'spam', details: 'Too many', createdAt: 1 },
+    ]);
+    assert.equal((await s.listReports(1)).length, 1);
+    await s.deleteUser('u1');   // blocks and reports by or about them go
+    assert.deepEqual(await s.listReports(10), []);
+    assert.deepEqual(await s.listBlocks('u1'), []);
+    assert.deepEqual(await s.listBlockedIds('u3'), []);
+  });
+
   test(`${name}: attempts`, async () => {
     const s = make();
     for (const at of [10, 20, 30]) await s.addAttempt('login-email:p1@example.com', at);

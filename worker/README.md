@@ -79,8 +79,8 @@ A copy of `index.html` opened from disk or `localhost` uses this local server au
 
 ## Delay recorder
 
-Every minute (`[triggers]` in `wrangler.toml`), the worker records how late trains ran, for typical delays (see
-`../docs/delay-history-plan.md`). Each run reads only the most overdue railroads that fit in about 6 ms of CPU
+Every minute (`[triggers]` in `wrangler.toml`), the worker records how late trains ran, for typical delays.
+Each run reads only the most overdue railroads that fit in about 6 ms of CPU
 (`src/delays.js`), since Workers Free allows 10 ms a run. Finished trips go to the `runs` table in D1 and trips under
 way to `recorder_state` (`migrations/0008_delay_history.sql`). It stores timetable data only, nothing about people.
 
@@ -290,6 +290,35 @@ Numbers are looked up by the SHA-256 of their E.164 form (`+15551234567`), so th
 hashes, and the worker answers who matches without storing what was sent. That keeps contacts out of requests and
 logs, though a hash of a phone number can be reversed by trying every number, so lookups by number are rate limited
 per account. Numbers are not verified: like emails, the first account to add one has it.
+
+### Blocking and reporting
+
+Every friend, and every request that comes in, has Block and Report (App Store guideline 1.2). Blocked people are
+under Friends → Blocked people, with Unblock.
+
+| Request | Body | Answer |
+|---|---|---|
+| `GET /v1/me/blocks` | | `{ blocks: [{ username, at }] }` |
+| `POST /v1/me/blocks` | `{ username }` | `204`; ends any friendship or request, either way |
+| `DELETE /v1/me/blocks/:username` | | `204`, or `404` if they weren't blocked |
+| `POST /v1/me/reports` | `{ username, reason, details?, block? }` | `202`; `reason` is `spam`, `harassment`, `username` or `other`; `block: true` also blocks them |
+
+Blocking is quiet: the person blocked isn't told and the app doesn't change for them. What it does:
+
+- **Friend requests from them** answer `201 { status: 'pending' }` as if sent, but nothing is kept, so the blocker
+  never sees them and the sender can't tell. (The blocker asking someone they blocked gets `409 blocked`.)
+- **Contact matches** (`/v1/me/friends/match`) leave out anyone blocked either way, so neither finds the other.
+- **Friends' trips** need a friendship, which blocking ends, so neither sees the other's trips. A trip's share link
+  is a public URL and keeps working until its owner removes the trip.
+- Unblocking doesn't restore the friendship; they can add each other again.
+
+Reports are stored in the `reports` table (`migrations/0011_blocks_reports.sql`), and the person reported isn't told.
+With `REPORTS_EMAIL` set in `wrangler.toml` and email set up (`MAIL_PROVIDER`, see mail.js), each new report is also
+emailed there: who was reported and by whom, the reason, the details, and the command to list every report about them.
+Apple expects reports to be acted on within a day, so set it before an App Store release. Read them with `npx wrangler d1 execute trackside-accounts --remote --command
+"SELECT r.*, p.username AS reported FROM reports r LEFT JOIN profiles p ON p.user_id = r.reported_id ORDER BY r.created_at DESC"`.
+Reports are rate limited to 10 an hour per account. Deleting an account deletes its blocks, and the reports it made
+or that are about it.
 
 ### Timetables
 

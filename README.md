@@ -22,7 +22,7 @@ Amtraker API (Amtrak, VIA, Brightline) ─────────────�
 | `worker/` | Cloudflare Worker: reads the commuter railroads' live feeds (some need API keys, which can't go in a public page), matches trains to timetables, and runs accounts, trips and friends | [worker/README.md](worker/README.md) |
 | `app/` | The same page wrapped as a native app with Capacitor | [app/README.md](app/README.md) |
 | `e2e/` | Playwright browser tests on a desktop window and a phone screen, using recorded feed data | |
-| `docs/` | Design notes: [architecture audit](docs/app-architecture-audit.md), [feed reliability](docs/feed-reliability.md), [implementation plan](docs/implementation-plan.md) | |
+| `docs/` | Design notes: [feed reliability](docs/feed-reliability.md) | |
 
 ## Running it locally
 
@@ -65,7 +65,7 @@ trains: they use the fixtures in `e2e/fixtures/` and a local copy of the worker.
    secrets and deploys. The first time, run `npx wrangler login`.
 2. **The site**: push to `main` and Vercel publishes it at https://trackside-pearl.vercel.app/ (or run
    `node deploy.mjs "message"` to upload the files in `DEPLOY_FILES` through the GitHub API, which Vercel builds the
-   same way). `.vercelignore` limits the deploy to `index.html`, `turnstile.html` and `data/`.
+   same way). `.vercelignore` limits the deploy to `index.html`, `turnstile.html`, `privacy.html` (the privacy policy the App Store asks for) and `data/`.
 3. **The apps**: `cd app && npm run sync`, then build from Xcode or Android Studio. See
    [app/README.md](app/README.md), including what to do before a store release.
 

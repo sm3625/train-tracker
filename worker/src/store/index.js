@@ -14,7 +14,7 @@
      findByPhoneHashes([hash]) -> [{ id, username, phoneHash }]   accounts with a username whose number matches
      setPasswordHash(id, passwordHash)
      deleteUser(id)                                           also deletes that user's sessions, data, trips, reset links,
-                                                              username, phone, friendships and feedback
+                                                              username, phone, friendships, feedback, blocks (either way) and reports (by or about them)
 
      createSession({ tokenHash, userId, createdAt, expiresAt })
      getSession(tokenHash) -> { tokenHash, userId, createdAt, expiresAt } | null
@@ -39,6 +39,17 @@
      deleteFriendship(a, b) -> boolean                        either direction
      listFriendships(userId) -> [friendship + { otherId, otherUsername }]   oldest first
      listFriendTrips(userId, since) -> [trip + { username }]  accepted friends' trips leaving at or after since, soonest first
+
+     addBlock(blockerId, blockedId, at)                       also deletes any friendship or request between them,
+                                                              either way; blocking twice changes nothing
+     deleteBlock(blockerId, blockedId) -> boolean             false if there was no such block
+     hasBlock(blockerId, blockedId) -> boolean                that direction only
+     listBlocks(userId) -> [{ userId, username, at }]         whom userId blocked, by username
+     listBlockedIds(userId) -> [id]                           everyone userId blocked or is blocked by
+
+     addReport({ id, reporterId, reportedId, reason, details, createdAt })   reason: 'spam' | 'harassment' | 'username' |
+                                                              'other'; details may be null
+     listReports(limit) -> [report]                           newest first
 
      putPendingSignup({ email, username, passwordHash, codeHash, createdAt, expiresAt })   replaces any for that email
      getPendingSignup(email) -> { …, attempts } | null        a sign-up waiting for its emailed code

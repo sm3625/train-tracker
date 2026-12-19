@@ -494,7 +494,7 @@ select:focus-visible { box-shadow: var(--ring); outline: none; }
 .check { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: var(--fs-body); color: var(--ink); margin: 12px 0 2px; cursor: pointer; }
 /* checkboxes labelled "check" are on/off settings, drawn as switches (the label first, the switch at the end) */
 .check { flex-direction: row-reverse; }
-.check input {
+:is(.check, .acct-form .check) input {
   -webkit-appearance: none; appearance: none; flex: none; width: 44px; height: 26px; margin: 0; border-radius: 13px; cursor: pointer;
   background:
     radial-gradient(circle closest-side, #fff 92%, rgba(255, 255, 255, 0) 100%) 2px 50% / 22px 22px no-repeat,
@@ -502,8 +502,8 @@ select:focus-visible { box-shadow: var(--ring); outline: none; }
     var(--fill-2);
   transition: background-color .25s ease, background-position .4s var(--spring-bounce);
 }
-.check input:checked { background-color: var(--tint-fill); background-position: 20px 50%, 19px 70%, 0 0; }
-.check input:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
+:is(.check, .acct-form .check) input:checked { background-color: var(--tint-fill); background-position: 20px 50%, 19px 70%, 0 0; }
+:is(.check, .acct-form .check) input:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
 .loc-card { display: grid; gap: 12px; padding: 16px; border-radius: 14px; background: var(--card); font-size: var(--fs-footnote); color: var(--muted); margin-bottom: 12px; }
 .loc-card strong { color: var(--ink); font-size: var(--fs-body); font-weight: 600; }
 .loc-card .actions { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -987,6 +987,8 @@ select:focus-visible { box-shadow: var(--ring); outline: none; }
   padding: 0 16px; font-size: var(--fs-input); width: 100%; transition: box-shadow .2s ease;
 }
 .acct-form input::placeholder { color: var(--faint); }
+.acct-form select { height: 44px; border-radius: 12px; color: var(--ink); padding: 0 32px 0 12px; font-size: var(--fs-input); font-weight: 400; width: 100%; background-position: right 12px center; }
+.acct-form .check { display: flex; margin: 0; font-size: var(--fs-body); font-weight: 400; }
 .acct-form input:focus { outline: none; box-shadow: var(--ring); }
 .acct-form .btn { height: 46px; font-size: var(--fs-body); }
 .acct-card .acct-hint { font-size: var(--fs-footnote); font-weight: 400; color: var(--muted); margin: 0; }
@@ -1132,6 +1134,8 @@ select:focus-visible { box-shadow: var(--ring); outline: none; }
 .fr-row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .fr-row small { display: block; font-size: var(--fs-footnote); color: var(--muted); }
 .fr-row .text-btn { padding: 8px 4px; }
+.fr-more { display: flex; gap: 16px; margin-top: 2px; }
+.fr-more .text-btn { padding: 8px 0; }
 .d-friends { margin: 0 var(--gut) 12px; padding: 12px; border-radius: 12px; background: var(--tint-soft); font-size: var(--fs-footnote); }
 
 /* trip planner */
@@ -1717,6 +1721,7 @@ select:focus-visible { box-shadow: var(--ring); outline: none; }
       <details><summary>Unofficial · Sources &amp; coverage</summary>
       Amtrak positions from the <a href="https://amtraker.com" target="_blank" rel="noopener">Amtraker API</a>, which decodes Amtrak’s Track Your Train map. Commuter rail from each railroad’s public GTFS-Realtime feed: <a href="https://metrolinktrains.com/about/gtfs/" target="_blank" rel="noopener">Metrolink</a>, Caltrain via <a href="https://511.org/open-data" target="_blank" rel="noopener">511.org</a>, LIRR and Metro-North via <a href="https://www.mta.info/developers" target="_blank" rel="noopener">MTA</a>, <a href="https://www3.septa.org/" target="_blank" rel="noopener">SEPTA</a>, <a href="https://www.mbta.com/developers" target="_blank" rel="noopener">MBTA</a>, MARC, VRE, Tri-Rail, South Shore Line, <a href="https://developer.rideuta.com/" target="_blank" rel="noopener">UTA</a> FrontRunner, <a href="https://www.rtd-denver.com/open-records/open-spatial-information/real-time-feeds" target="_blank" rel="noopener">RTD</a> and Metra. Rail lines: FRA/BTS. Basemap: US Census, Natural Earth. Tiles: OpenFreeMap, © OpenMapTiles, data © OpenStreetMap.
       </details>
+      <a class="fb-link" id="privacyLink" href="privacy.html" target="_blank" rel="noopener">Privacy policy</a>
     </div>
   </aside>
 
@@ -1928,6 +1933,39 @@ select:focus-visible { box-shadow: var(--ring); outline: none; }
       <button type="button" class="btn fr-contacts" id="frContacts" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="5.4" r="2.8"/><path d="M2.6 14.2c.6-3 2.7-4.6 5.4-4.6s4.8 1.6 5.4 4.6"/></svg>Find friends in your contacts</button>
       <div id="frFound" aria-live="polite"></div>
       <div id="frPeople" aria-live="polite"></div>
+      <p class="acct-switch"><button type="button" class="text-btn" id="frBlockedOpen">Blocked people</button></p>
+    </section>
+    <section id="frBlockView" hidden>
+      <p class="acct-lede" id="frBlockLede"></p>
+      <form class="acct-form" id="frBlockForm" novalidate>
+        <p class="acct-err" role="alert" hidden></p>
+        <button type="submit" class="btn danger">Block</button>
+        <button type="button" class="btn" data-fr-back>Cancel</button>
+      </form>
+    </section>
+    <section id="frReportView" hidden>
+      <p class="acct-lede">We read every report. They won’t be told it was you.</p>
+      <form class="acct-form" id="frReportForm" novalidate>
+        <label>Reason<select name="reason" required>
+          <option value="" hidden>Choose a reason</option>
+          <option value="spam">Spam</option>
+          <option value="harassment">Harassment</option>
+          <option value="username">Inappropriate username</option>
+          <option value="other">Other</option>
+        </select></label>
+        <label><span class="fb-label">Details <span>Optional</span></span><textarea name="details" rows="4" maxlength="1000" placeholder="What happened?"></textarea></label>
+        <label class="check"><input type="checkbox" name="block"> <span id="frAlsoBlock">Also block them</span></label>
+        <p class="acct-err" role="alert" hidden></p>
+        <button type="submit" class="btn primary">Send report</button>
+        <button type="button" class="btn" data-fr-back>Cancel</button>
+      </form>
+    </section>
+    <section id="frBlockedView" hidden>
+      <p class="acct-lede">They can’t send you requests or see your trips.</p>
+      <p class="acct-err" role="alert" hidden></p>
+      <p class="acct-ok" role="status" hidden></p>
+      <div id="frBlockedList" aria-live="polite"></div>
+      <p class="acct-switch"><button type="button" class="text-btn" data-fr-back>Back to friends</button></p>
     </section>
   </div>
 </div>
@@ -2088,6 +2126,7 @@ const TURNSTILE_SITE_KEY = '0x4AAAAAAFXI89skMx_Ghlur';
 const RESET_ON = false;
 const IN_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 const SITE_URL = (IN_APP && window.TRACKSIDE_SITE_URL) || '';
+if (SITE_URL) document.getElementById('privacyLink').href = new URL('privacy.html', SITE_URL).href;   // the app's own address is capacitor://localhost
 const nativePlugin = (name) => (IN_APP && window.capacitorExports ? window.capacitorExports.registerPlugin(name) : null);
 /* A small tap on the phone for starring or saving ('light') and for a finished trip's summary ('success'). Only in the app. */
 const nativeHaptics = nativePlugin('Haptics');
@@ -7738,14 +7777,15 @@ $('#frList').addEventListener('click', (e) => {
 });
 
 const frAct = (kind, name, label, cls = 'text-btn') => `<button type="button" class="${cls}" data-fr="${kind}" data-name="${esc(name)}" aria-label="${label} @${esc(name)}">${label}</button>`;
-const frRow = (title, sub, acts) => `<div class="fr-row"><span><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span>${acts}</div>`;
+const frRow = (title, sub, acts, more = '') => `<div class="fr-row"><span><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}${more}</span>${acts}</div>`;
+const frMore = (name) => `<span class="fr-more">${frAct('block', name, 'Block')}${frAct('report', name, 'Report')}</span>`;
 const frGroup = (title, list, f) => (list.length ? `<div class="fr-group"><h3>${title}</h3>${list.map(f).join('')}</div>` : '');
 function renderFriendsDialog() {
   $('#frMe').textContent = '@' + session.username;
   const tripsOf = (n) => friendTrips.filter((p) => p.username === n && !tripDone(p)).length;
   const at = (n) => '@' + esc(n);
-  const html = frGroup(`Requests for you (${people.incoming.length})`, people.incoming, (x) => frRow(at(x.username), 'Wants to share trips', frAct('accept', x.username, 'Accept', 'btn primary') + frAct('decline', x.username, 'Decline')))
-    + frGroup(`Your friends (${people.friends.length})`, people.friends, (x) => { const k = tripsOf(x.username); return frRow(at(x.username), k ? plural(k, 'trip') + ' coming up' : '', frAct('remove', x.username, 'Remove')); })
+  const html = frGroup(`Requests for you (${people.incoming.length})`, people.incoming, (x) => frRow(at(x.username), 'Wants to share trips', frAct('accept', x.username, 'Accept', 'btn primary') + frAct('decline', x.username, 'Decline'), frMore(x.username)))
+    + frGroup(`Your friends (${people.friends.length})`, people.friends, (x) => { const k = tripsOf(x.username); return frRow(at(x.username), k ? plural(k, 'trip') + ' coming up' : '', frAct('remove', x.username, 'Remove'), frMore(x.username)); })
     + frGroup('Requests you sent', people.outgoing, (x) => frRow(at(x.username), 'Waiting for them to accept', frAct('cancel', x.username, 'Cancel')));
   $('#frPeople').innerHTML = html || `<p class="hint">No friends yet. Add by username or number${nativeContacts ? ' or contacts' : ''}.</p>`;
   renderFound();
@@ -7792,6 +7832,39 @@ async function findInContacts() {
   } catch (ex) { showErr(err, ex.message || 'Couldn’t read your contacts.'); }
 }
 
+/* The dialog's views: the list, then Block, Report and Blocked people one step in. Back goes to the list. */
+const FR_VIEWS = { main: '#frMainView', block: '#frBlockView', report: '#frReportView', blocked: '#frBlockedView' };
+let frView = 'main', frTarget = '';
+function setFrView(view, name = '') {
+  frView = view;
+  frTarget = name;
+  for (const [k, sel] of Object.entries(FR_VIEWS)) $(sel).hidden = k !== view;
+  $('#frTitle').textContent = { main: 'Friends', block: `Block @${name}?`, report: `Report @${name}`, blocked: 'Blocked people' }[view];
+  $$('#friends .acct-err, #friends .acct-ok').forEach((el) => showErr(el, ''));
+}
+function showFrView(view, name = '') {
+  setFrView(view, name);
+  if (view === 'block') $('#frBlockLede').textContent = `@${name} won’t be told. You’ll stop seeing each other’s trips, and they can’t send you requests.`;
+  if (view === 'report') { $('#frReportForm').reset(); $('#frAlsoBlock').textContent = `Also block @${name}`; }
+  if (view === 'blocked') loadBlocked();
+  setTimeout(() => $('#frTitle').focus(), 30);
+}
+async function loadBlocked() {
+  const el = $('#frBlockedList');
+  el.innerHTML = '';
+  try {
+    const { blocks } = await api('GET', '/v1/me/blocks');
+    if (frView !== 'blocked') return;
+    el.innerHTML = blocks.length ? blocks.map((b) => frRow('@' + esc(b.username), '', frAct('unblock', b.username, 'Unblock'))).join('') : '<p class="hint">You haven’t blocked anyone.</p>';
+  } catch (ex) { showErr($('#frBlockedView .acct-err'), ex.message); }
+}
+/* Whoever was just blocked leaves the lists, the contacts found and the friends' trips */
+async function afterBlock(name, msg) {
+  if (found) found = found.filter((m) => m.username !== name);
+  setFrView('main');
+  showErr($('.acct-ok', $('#frAddForm')), msg);
+  await loadFriends();
+}
 let frOpener = null;
 async function openFriends() {
   if (!session) { openAccount('auth', 'Sign in to add friends.'); return; }
@@ -7805,7 +7878,7 @@ async function openFriends() {
   frOpener = document.activeElement;
   closePops();
   $('#friends').hidden = false;
-  $$('#friends .acct-err, #friends .acct-ok').forEach((el) => showErr(el, ''));
+  setFrView('main');
   $('#frContacts').hidden = !nativeContacts;
   renderFriendsDialog();
   setTimeout(() => (mqMobile.matches ? $('#frTitle') : $('#frAddIn')).focus(), 30);
@@ -7823,6 +7896,43 @@ $('#friends [data-close]').onclick = closeFriends;
 $('#friends').addEventListener('click', (e) => { if (e.target === $('#friends')) closeFriends(); });
 trapTab($('#friends'));
 $('#frRename').onclick = () => { closeFriends(); openManage(); };
+$('#frBlockedOpen').onclick = () => showFrView('blocked');
+$$('#friends [data-fr-back]').forEach((b) => { b.onclick = () => { setFrView('main'); $('#frTitle').focus(); }; });
+$('#frBlockForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = frTarget, err = $('.acct-err', e.target);
+  busy($('button[type=submit]', e.target), async () => {
+    try {
+      await api('POST', '/v1/me/blocks', { username: name });
+      await afterBlock(name, `Blocked @${name}.`);
+    } catch (ex) { showErr(err, ex.message); }
+  });
+});
+$('#frReportForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = e.target, err = $('.acct-err', f), name = frTarget, reason = f.reason.value, details = f.details.value.trim(), block = f.block.checked;
+  if (!reason) { showErr(err, 'Choose a reason.'); f.reason.focus(); return; }
+  busy($('button[type=submit]', f), async () => {
+    try {
+      await api('POST', '/v1/me/reports', { username: name, reason, details: details || undefined, block });
+      if (block) await afterBlock(name, `Thanks. We’ll look into it. @${name} is blocked.`);
+      else { setFrView('main'); showErr($('.acct-ok', $('#frAddForm')), 'Thanks. We’ll look into it.'); }
+    } catch (ex) { showErr(err, ex.message); }
+  });
+});
+$('#frBlockedList').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-fr="unblock"]');
+  if (!b) return;
+  const name = b.dataset.name, err = $('#frBlockedView .acct-err'), ok = $('#frBlockedView .acct-ok');
+  showErr(err, '');
+  busy(b, async () => {
+    try {
+      await api('DELETE', '/v1/me/blocks/' + encodeURIComponent(name));
+      showErr(ok, `Unblocked @${name}.`);
+      await loadBlocked();
+    } catch (ex) { showErr(err, ex.message); }
+  });
+});
 $('#frContacts').onclick = () => busy($('#frContacts'), findInContacts);
 $('#frAddForm').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -7847,6 +7957,7 @@ function onFriendAction(e) {
   const b = e.target.closest('[data-fr]');
   if (!b) return;
   const { fr: kind, name } = b.dataset, f = $('#frAddForm');
+  if (kind === 'block' || kind === 'report') { showFrView(kind, name); return; }
   showErr($('.acct-err', f), '');
   busy(b, async () => {
     try {
@@ -8091,7 +8202,7 @@ for (const id of ['#fbSettings', '#fbFoot', '#fbAcct']) {
 function closeTopmost(typing = false) {
   if (!$('#acct').hidden) { closeAccount(); return true; }
   if (!$('#plan').hidden) { closePlan(); return true; }
-  if (!$('#friends').hidden) { closeFriends(); return true; }
+  if (!$('#friends').hidden) { if (frView !== 'main') { setFrView('main'); $('#frTitle').focus(); } else closeFriends(); return true; }
   if (!$('#feedback').hidden) { closeFeedback(); return true; }
   if (!$('#settings').hidden || !$('#layers').hidden) { const wasLayers = !$('#layers').hidden; closePops(); $(wasLayers ? '#layersBtn' : '#settingsBtn').focus(); return true; }
   if (typing) return true;   // otherwise, Escape in a field belongs to the field

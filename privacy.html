@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Privacy Policy · Trackside</title>
+<meta name="description" content="How Trackside, an unofficial live train map, handles your data.">
+<style>
+:root {
+  --paper: #ffffff; --paper-2: #f5f5f7; --ink: #1d1d1f; --muted: #48484d; --faint: #5c5c61;
+  --rule: #e5e5ea; --card: rgba(120, 120, 128, .08); --tint: #0071e3;
+  --font: -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #1c1c1e; --paper-2: #2c2c2e; --ink: #f5f5f7; --muted: #a1a1a6; --faint: #8e8e93;
+    --rule: #38383a; --card: rgba(120, 120, 128, .16); --tint: #4da3ff;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font); font-size: 16px; line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(40px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+}
+main { max-width: 42rem; margin: 0 auto; }
+a { color: var(--tint); }
+.back { display: inline-block; margin-bottom: 20px; font-size: 15px; text-decoration: none; }
+.back:hover { text-decoration: underline; }
+h1 { font-size: 30px; line-height: 1.15; letter-spacing: -.02em; margin: 0 0 6px; }
+.updated { color: var(--faint); font-size: 14px; margin: 0 0 24px; }
+h2 { font-size: 19px; letter-spacing: -.01em; margin: 32px 0 8px; padding-top: 20px; box-shadow: inset 0 .5px 0 var(--rule); }
+h3 { font-size: 16px; margin: 18px 0 4px; }
+p, ul { margin: 0 0 12px; }
+ul { padding-left: 1.3em; }
+li { margin-bottom: 6px; }
+.summary { background: var(--card); border-radius: 14px; padding: 4px 18px 6px; margin: 0 0 8px; }
+.summary ul { margin-top: 12px; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; margin: 0 0 12px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 10px 8px 0; border-bottom: .5px solid var(--rule); }
+th { color: var(--muted); font-weight: 600; font-size: 13px; }
+.scroll { overflow-x: auto; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .92em; background: var(--card); padding: 1px 5px; border-radius: 5px; }
+footer { margin-top: 36px; padding-top: 16px; box-shadow: inset 0 .5px 0 var(--rule); color: var(--faint); font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="./">← Back to the map</a>
+
+<h1>Privacy Policy</h1>
+<p class="updated">Last updated: December 18, 2026</p>
+
+<p>Trackside is an unofficial live map of Amtrak, VIA Rail, Brightline and U.S. commuter rail trains, available as a website and as an iOS and Android app. It is made and run by an independent developer (“I”, “me”), not by any railroad or company. This policy explains what Trackside does with your information. It covers the website at <a href="https://trackside-pearl.vercel.app/">trackside-pearl.vercel.app</a>, the apps, and the Trackside server that supports them.</p>
+
+<div class="summary">
+<ul>
+  <li><strong>An account is optional.</strong> The map, trip planner and saved items on your device work without one.</li>
+  <li><strong>Your location stays on your device.</strong> Trackside uses it to show where you are on the map and never sends it to me or anyone else.</li>
+  <li><strong>Your contacts are not uploaded.</strong> If you choose to find friends from your contacts, the app sends only one-way hashes of phone numbers, and the server does not keep them.</li>
+  <li><strong>No ads, no tracking, no selling.</strong> There is no analytics or advertising code, and I don’t sell or share your data for marketing.</li>
+  <li><strong>You can delete your account</strong> from inside the app or the website at any time.</li>
+</ul>
+</div>
+
+<h2>What stays on your device</h2>
+<ul>
+  <li><strong>Location.</strong> If you allow it, your device’s location is used only inside the app or page to draw your position and find nearby trains and stations. It is not included in any request to the Trackside server, and it is not stored. You can turn it off in your device or browser settings.</li>
+  <li><strong>Saved trains, stations and settings.</strong> Without an account, these are kept in your browser’s or app’s local storage on your device only. Trackside does not use advertising or tracking cookies.</li>
+  <li><strong>Trip alert notifications.</strong> Local notifications (for example, a train leaving soon) are scheduled by the app on your phone.</li>
+</ul>
+
+<h2>What I collect if you create an account</h2>
+<p>Accounts exist so that your saved items and trips follow you between devices, and so you can add friends. This information is stored on the Trackside server, in a Cloudflare D1 database.</p>
+<div class="scroll"><table>
+<thead><tr><th>Information</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>Email address</td><td>Signing in, sign-up codes and password-reset links. Never shown to other people.</td></tr>
+<tr><td>Password</td><td>Stored only as a salted PBKDF2-SHA256 hash, never in readable form.</td></tr>
+<tr><td>Sign-in sessions</td><td>Only a SHA-256 hash of each session token is stored. A session lasts 30 days.</td></tr>
+<tr><td>Username (optional)</td><td>How friends find you. Visible to people you are friends with and on trip links you share.</td></tr>
+<tr><td>Phone number (optional)</td><td>Added only if you want friends to find you by number. It is stored with its SHA-256 hash. Never shown to other people.</td></tr>
+<tr><td>Synced saved trains, stations and settings</td><td>So they appear on all your devices.</td></tr>
+<tr><td>Trips you save</td><td>The train, date, route, and the stations and scheduled times where you board and leave. Used for trip alerts, friends’ views and share links. Kept after the trip is over as a record of your rides, until you delete the trip or your account.</td></tr>
+<tr><td>Friends</td><td>Who you have friend requests or friendships with.</td></tr>
+<tr><td>Push notification token (iPhone)</td><td>If you turn on “Alerts for my trips”, Apple gives the app an anonymous device token, which is stored so the server can send you delay and cancellation alerts. It is removed when you sign out of that device, turn alerts off, or delete your account.</td></tr>
+<tr><td>Feedback you send</td><td>Your message, an optional email to reply to, and the platform and app version. If you are signed in, it is linked to your account.</td></tr>
+</tbody></table></div>
+
+<h2>Friends and sharing</h2>
+<ul>
+  <li><strong>Friends can see your upcoming trips.</strong> Once a friend request is accepted, that person can see your username and the trips you have saved that are upcoming or only just finished: the train, route, stations and times. They never see your email address or phone number. Remove a friend, or delete a trip, to stop sharing it. Don’t save a trip you don’t want your friends to see.</li>
+  <li><strong>Trip share links can be opened by anyone who has them.</strong> If you share a trip, you get a link that shows that one trip (train, route, stations, times) and your username to anyone who opens it, with no sign-in. Anyone you send the link to can pass it on. Deleting the trip, or your account, makes the link stop working.</li>
+</ul>
+
+<h2>Finding friends in your contacts (apps only)</h2>
+<p>This is optional and only happens when you tap “Find friends in your contacts” and allow access. The app reads the phone numbers in your contacts on your device, turns each one into a SHA-256 hash (a one-way scramble of the number), and sends only those hashes, over an encrypted connection, to check which of them belong to Trackside accounts. The server answers with the usernames that match and does not store the hashes it was sent. Names, emails and the numbers themselves never leave your phone. A hash is not the same as encryption: a phone number can be guessed and hashed to compare, which is why this feature requires an account and is rate-limited.</p>
+
+<h2>Technical information</h2>
+<ul>
+  <li><strong>Rate limiting.</strong> To stop abuse, the server counts recent sign-in, sign-up, reset, text-message, friend-request and feedback attempts against your IP address, email address or account. These counters are deleted after about 24 hours.</li>
+  <li><strong>Hosting logs.</strong> Like any website, the hosting services I use (listed below) see your IP address and basic request details when you load the page or call the server, and may keep their own logs. I don’t use them to identify you.</li>
+  <li><strong>Train history.</strong> The server records how late trains run, to show typical delays. This describes trains, not people.</li>
+</ul>
+
+<h2>Services that process data</h2>
+<p>Trackside has no advertising, analytics or tracking service. It relies on these providers, each under its own privacy policy:</p>
+<ul>
+  <li><strong>Cloudflare</strong>: runs the Trackside server (Cloudflare Workers) and its database (Cloudflare D1), and provides the <strong>Turnstile</strong> bot check shown when you sign up, which examines your browser to tell people from bots. The website also loads the map and chart libraries (MapLibre GL, d3) from Cloudflare’s cdnjs and topojson from jsDelivr.</li>
+  <li><strong>Vercel</strong>: hosts the website.</li>
+  <li><strong>Apple</strong>: delivers push notifications to iPhones through the Apple Push Notification service. The notification text (for example, “Train 123 is 12 minutes late”) passes through Apple. Apple also distributes the iOS app.</li>
+  <li><strong>Brevo or Resend</strong>: send sign-up codes and password-reset emails, which means they receive your email address and the message. Whichever is configured is used.</li>
+  <li><strong>Twilio Verify</strong>: texts a code to confirm a phone number you add, which means it receives that number.</li>
+  <li><strong>Amtraker API</strong> (api-v3.amtraker.com): provides live Amtrak, VIA Rail and Brightline positions. Your device asks it for trains directly, so it sees your IP address like any server would. Commuter-rail positions are fetched by the Trackside server from each railroad’s public feed, so those railroads don’t see you.</li>
+  <li><strong>OpenFreeMap</strong> (tiles.openfreemap.org, using OpenStreetMap data): serves the map tiles. Your device requests the tiles for the area you are looking at, so it can tell roughly which part of the map you view, along with your IP address.</li>
+</ul>
+<p>I don’t sell your data, and I don’t share it for advertising. Data is shared only with the providers above to run the service, or if the law requires it.</p>
+
+<h2>How long I keep data, and deleting it</h2>
+<p>Account data is kept until you delete your account. To delete it, open your account settings in the app or website, scroll to <strong>Delete account</strong>, enter your password, and confirm. This immediately removes your account, sign-in sessions, synced data, trips, share links, friendships, username, phone number, push tokens and feedback linked to your account. Signing out of a device stops push notifications to it. Backups kept by Cloudflare’s database may hold copies for a short period afterwards before they expire. Feedback you sent while signed out is not tied to an account; ask me to remove it using the contact below.</p>
+<p>Data kept only on your device (local storage) can be cleared in your browser’s settings or by deleting the app. Deleting your account doesn’t remove it.</p>
+
+<h2>Your choices</h2>
+<ul>
+  <li>Use Trackside without an account, or never allow location, contacts or notifications.</li>
+  <li>Change the permissions at any time in your device or browser settings, or turn off “Alerts for my trips” in Trackside’s settings.</li>
+  <li>Delete your trips, friends or account as described above. To ask what is stored about you, or to ask for a correction or deletion I can’t do in the app, contact me below.</li>
+</ul>
+
+<h2>Security</h2>
+<p>All connections use HTTPS. Passwords and session tokens are stored hashed, and the server limits repeated attempts. No system is perfectly secure, so please use a password you don’t use elsewhere.</p>
+
+<h2>Children</h2>
+<p>Trackside is not directed at children under 13, and I don’t knowingly collect personal information from them. If you believe a child has made an account, contact me and I will delete it.</p>
+
+<h2>Changes to this policy</h2>
+<p>If I change this policy, I will update the date at the top. For significant changes I will also say so in the app or on the website.</p>
+
+<h2>Contact</h2>
+<p>Questions, data requests or deletion help: <strong>CONTACT_EMAIL_TODO</strong>. You can also use “Send feedback” in Trackside.</p>
+<p>Trackside is not affiliated with Amtrak, VIA Rail, Brightline or any commuter railroad.</p>
+
+<footer><a href="./">Back to the map</a></footer>
+</main>
+</body>
+</html>

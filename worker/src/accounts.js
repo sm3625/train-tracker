@@ -34,6 +34,17 @@
    DELETE /v1/me/friends/:username                            -> 204              (unfriends, cancels or declines)
    GET    /v1/me/friends/trips                                -> { trips }        (friends' trips not long over, soonest first)
    POST   /v1/feedback        { kind, message, contact?, page? }  -> 201          (signed in or not; kept with the account if signed in)
+   GET    /v1/me/blocks                                       -> { blocks }       ([{ username, at }])
+   POST   /v1/me/blocks       { username }                   -> 204              (ends any friendship or request, and keeps them apart)
+   DELETE /v1/me/blocks/:username                             -> 204              (unblocks; 404 if they weren't blocked)
+   POST   /v1/me/reports      { username, reason, details?, block? }  -> 202      (reason: spam, harassment, username or other;
+                                                              block: true also blocks them; kept for the operator, see reports table,
+                                                             and emailed to REPORTS_EMAIL when set)
+
+   Blocking is quiet: the person blocked isn't told. Their friend requests to the blocker still answer as if they were
+   sent ({ status: 'pending' }) but aren't kept, the blocker is left out of their contact matches, and neither sees the
+   other's trips. The blocker asking the person they blocked gets 409 'blocked' instead. A trip share link is a public
+   URL and keeps working until the trip's owner removes it.
 
    A user is { id, email, username, phone, createdAt }; username and phone are null until chosen, and friends need a
    username to find each other. Friends see each other's trips and usernames, never emails or phone numbers.
@@ -79,6 +90,8 @@ const LIMITS = {
   smsNumber: [5, 3600000],        // codes texted to one number per hour, whoever asks
   smsCheck: [10, 15 * 60000],     // wrong codes per account
   feedbackIp: [10, 3600000],      // feedback messages per address per hour
+  report: [10, 3600000],          // reports per account per hour
+  block: [60, 3600000],           // blocks per account per hour
 };
 const RESET_MS = 30 * 60000;
 const CODE_MS = 15 * 60000, CODE_TRIES = 5;   // a sign-up code lasts 15 minutes and allows 5 wrong tries
@@ -93,6 +106,9 @@ const PHONE = /^\+1\d{10}$/;                // US and Canada only: texts elsewhe
 const HASH = /^[0-9a-f]{64}$/;
 const FEEDBACK_KINDS = ['idea', 'problem', 'other'];
 const FEEDBACK_MAX = 4000;                  // characters in a message
+const REPORT_REASONS = ['spam', 'harassment', 'username', 'other'];
+const REPORT_DETAILS_MAX = 1000;            // characters of detail
+const BLOCKS_MAX = 500;
 const MATCH_MAX = 2000;                     // numbers per contacts lookup; the app sends a big address book in parts
 
 /* ---------------- passwords and tokens ---------------- */
@@ -217,6 +233,46 @@ function checkTrip(b, now) {
   return { provider: b.provider, num: b.num, date: b.date, departAt: Math.round(b.from.at), data: { route: b.route, from: stop(b.from), to: stop(b.to) } };
 }
 const publicTrip = (t) => ({ id: t.id, provider: t.provider, num: t.num, date: t.date, route: t.data.route, from: t.data.from, to: t.data.to, createdAt: t.createdAt });
+
+/* ---------------- blocks and reports ---------------- */
+async function personNamed(store, username) {
+  const name = normUsername(username);
+  const them = USERNAME.test(name) ? await store.getUserByUsername(name) : null;
+  if (!them) throw new ApiError(404, 'no_such_user', `No one on Trackside has the username @${name.slice(0, 20)}.`);
+  return them;
+}
+async function blockPerson(store, user, them, now) {
+  if (!(await store.hasBlock(user.id, them.id))) {
+    await limit(store, 'block:' + user.id, LIMITS.block, now);
+    if ((await store.listBlocks(user.id)).length >= BLOCKS_MAX) throw new ApiError(409, 'too_many', `You can block up to ${BLOCKS_MAX} people.`);
+    await store.addAttempt('block:' + user.id, now);
+  }
+  await store.addBlock(user.id, them.id, now);
+}
+
+const REPORT_LABELS = { spam: 'Spam', harassment: 'Harassment', username: 'Inappropriate username', other: 'Other' };
+/* To the operator, about a new report. Apple expects reports to be acted on within a day. */
+function reportMail(to, report, reporter, reported, blocked) {
+  const who = (u) => '@' + (u.username || '(no username)');
+  const when = new Date(report.createdAt).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+  const lines = [
+    ['Reported', `${who(reported)} (${reported.id})`],
+    ['By', `${who(reporter)} (${reporter.id})${blocked ? ', who also blocked them' : ''}`],
+    ['Reason', REPORT_LABELS[report.reason] || report.reason],
+    ['Details', report.details || '(none)'],
+    ['When', when],
+    ['Report id', report.id],
+  ];
+  const sql = `SELECT * FROM reports WHERE reported_id = '${reported.id}' ORDER BY created_at DESC`;
+  return {
+    to,
+    subject: `Trackside report: ${who(reported)} (${REPORT_LABELS[report.reason] || report.reason})`,
+    text: lines.map(([k, v]) => `${k}: ${v}`).join('\n')
+      + `\n\nEvery report about them:\nnpx wrangler d1 execute trackside-accounts --remote --command "${sql}"`,
+    html: '<table cellpadding="4">' + lines.map(([k, v]) => `<tr><td><b>${k}</b></td><td>${escapeHtml(v)}</td></tr>`).join('') + '</table>'
+      + `<p>Every report about them:</p><pre>npx wrangler d1 execute trackside-accounts --remote --command "${escapeHtml(sql)}"</pre>`,
+  };
+}
 
 /* ---------------- password reset ---------------- */
 const codeMail = (to, code) => ({
@@ -546,6 +602,13 @@ export async function handleAccounts(req, env, ctx, url) {
       }
       if (them.id === user.id) throw new ApiError(400, 'self', 'That’s you.');
       const answer = (status, code = 200) => json({ status, username: them.username }, req, env, noStore, code);
+      if (await store.hasBlock(user.id, them.id)) throw new ApiError(409, 'blocked', `You blocked @${them.username}. Unblock them to add them.`);
+      if (await store.hasBlock(them.id, user.id)) {
+        // they blocked you: it looks like the request went through, so blocking isn't revealed, but nothing is kept
+        await limit(store, 'friend-req:' + user.id, LIMITS.friendRequest, now);
+        await store.addAttempt('friend-req:' + user.id, now);
+        return answer('pending', 201);
+      }
       const f = await store.getFriendship(user.id, them.id);
       if (f && f.status === 'accepted') return answer('accepted');
       if (f && f.requesterId === them.id) {   // they asked first: this accepts
@@ -570,7 +633,8 @@ export async function handleAccounts(req, env, ctx, url) {
       await limit(store, 'phone-lookup:' + user.id, LIMITS.phoneLookup, now);
       await limit(store, 'contacts:' + user.id, LIMITS.contactsDaily, now);
       await Promise.all([store.addAttempt('phone-lookup:' + user.id, now), store.addAttempt('contacts:' + user.id, now)]);
-      const found = (await store.findByPhoneHashes([...new Set(hashes)])).filter((m) => m.id !== user.id);
+      const apart = new Set(await store.listBlockedIds(user.id));   // anyone blocked either way is left out
+      const found = (await store.findByPhoneHashes([...new Set(hashes)])).filter((m) => m.id !== user.id && !apart.has(m.id));
       const rel = new Map((await store.listFriendships(user.id)).map((f) => [f.otherId,
         f.status === 'accepted' ? 'friends' : f.requesterId === user.id ? 'requested' : 'incoming']));
       return json({ matches: found.map((m) => ({ phoneHash: m.phoneHash, username: m.username, status: rel.get(m.id) || null })) }, req, env, noStore);
@@ -598,6 +662,42 @@ export async function handleAccounts(req, env, ctx, url) {
       await store.addFeedback({ id: crypto.randomUUID(), userId: user ? user.id : null, kind, message, contact,
         page: typeof b.page === 'string' ? b.page.slice(0, 60) : null, createdAt: now });
       return new Response(null, { status: 201, headers: corsHeaders(req, env) });
+    }
+    if (route === 'GET /v1/me/blocks') {
+      const { user } = await signedIn(req, store, now);
+      return json({ blocks: (await store.listBlocks(user.id)).map((b) => ({ username: b.username, at: b.at })) }, req, env, noStore);
+    }
+    if (route === 'POST /v1/me/blocks') {
+      const { user } = await signedIn(req, store, now);
+      const them = await personNamed(store, (await body(req)).username);
+      if (them.id === user.id) throw new ApiError(400, 'self', 'That’s you.');
+      await blockPerson(store, user, them, now);
+      return new Response(null, { status: 204, headers: corsHeaders(req, env) });
+    }
+    const unblock = req.method === 'DELETE' && /^\/v1\/me\/blocks\/@?([A-Za-z0-9_]{1,20})$/.exec(url.pathname);
+    if (unblock) {
+      const { user } = await signedIn(req, store, now);
+      const them = await store.getUserByUsername(unblock[1].toLowerCase());
+      if (!them || !(await store.deleteBlock(user.id, them.id))) throw new ApiError(404, 'not_found', `You haven’t blocked @${unblock[1]}.`);
+      return new Response(null, { status: 204, headers: corsHeaders(req, env) });
+    }
+    if (route === 'POST /v1/me/reports') {
+      const { user } = await signedIn(req, store, now);
+      const b = await body(req);
+      const them = await personNamed(store, b.username);
+      if (them.id === user.id) throw new ApiError(400, 'self', 'That’s you.');
+      if (!REPORT_REASONS.includes(b.reason)) throw new ApiError(400, 'bad_report', 'Choose a reason for the report.');
+      const details = typeof b.details === 'string' ? b.details.trim() : '';
+      if (details.length > REPORT_DETAILS_MAX) throw new ApiError(400, 'bad_report', `Keep the details under ${REPORT_DETAILS_MAX} characters.`);
+      await limit(store, 'report:' + user.id, LIMITS.report, now);
+      await store.addAttempt('report:' + user.id, now);
+      const report = { id: crypto.randomUUID(), reporterId: user.id, reportedId: them.id, reason: b.reason, details: details || null, createdAt: now };
+      await store.addReport(report);
+      if (b.block === true) await blockPerson(store, user, them, now);
+      // the operator hears about it by email when REPORTS_EMAIL is set and email can be sent; the report is kept either way
+      const mailer = env.REPORTS_EMAIL ? mailerFor(env) : null;
+      if (mailer) ctx.waitUntil(mailer.send(reportMail(env.REPORTS_EMAIL, report, user, them, b.block === true)).catch((err) => console.error('report email:', err && err.message)));
+      return json({ ok: true }, req, env, noStore, 202);
     }
     const unfriend = req.method === 'DELETE' && /^\/v1\/me\/friends\/@?([A-Za-z0-9_]{1,20})$/.exec(url.pathname);
     if (unfriend) {
