@@ -22,6 +22,8 @@ export class MemoryStore {
     this.recorder = new Map();   // source -> { at, idle, state }
     this.tripAlerts = new Map(); // trip id -> { state, at }
     this.devices = new Map();    // push token -> { token, userId, sessionHash, platform, env, createdAt, seenAt }
+    this.friendArrivals = new Map();   // trip id -> when friends were told
+    this.friendAlertsOff = new Set();  // push tokens that turned off friends' arrivals
   }
 
   async createUser(u) {
@@ -52,9 +54,9 @@ export class MemoryStore {
     this.users.delete(id);
     this.friendships = this.friendships.filter((f) => f.requesterId !== id && f.addresseeId !== id);
     this.data.delete(id);
-    for (const [k, d] of this.devices) if (d.userId === id) this.devices.delete(k);
+    for (const [k, d] of this.devices) if (d.userId === id) { this.devices.delete(k); this.friendAlertsOff.delete(k); }
     for (const [k, s] of this.sessions) if (s.userId === id) this.sessions.delete(k);
-    for (const [k, t] of this.trips) if (t.userId === id) { this.trips.delete(k); this.tripAlerts.delete(k); }
+    for (const [k, t] of this.trips) if (t.userId === id) { this.trips.delete(k); this.tripAlerts.delete(k); this.friendArrivals.delete(k); }
     for (const [k, tripId] of this.shares) if (!this.trips.has(tripId)) this.shares.delete(k);
     for (const [k, r] of this.resets) if (r.userId === id) this.resets.delete(k);
     this.feedback = this.feedback.filter((f) => f.userId !== id);
@@ -90,6 +92,7 @@ export class MemoryStore {
     if (!t || t.userId !== userId) return false;
     for (const [k, tripId] of this.shares) if (tripId === id) this.shares.delete(k);
     this.tripAlerts.delete(id);
+    this.friendArrivals.delete(id);
     return this.trips.delete(id);
   }
   async shareTrip(userId, tripId, token) {
@@ -187,9 +190,12 @@ export class MemoryStore {
   }
   async deleteDevice(userId, token) {
     const d = this.devices.get(token);
-    return !!d && d.userId === userId && this.devices.delete(token);
+    if (!d || d.userId !== userId) return false;
+    this.friendAlertsOff.delete(token);
+    return this.devices.delete(token);
   }
-  async dropDevice(token) { this.devices.delete(token); }
+  async dropDevice(token) { this.devices.delete(token); this.friendAlertsOff.delete(token); }
+  async setFriendAlerts(token, on) { if (on) this.friendAlertsOff.delete(token); else this.friendAlertsOff.add(token); }
   async setDeviceEnv(token, env) { const d = this.devices.get(token); if (d) d.env = env; }
   async listAlertTrips(from, to, now) {
     const byUser = new Map();
@@ -205,6 +211,29 @@ export class MemoryStore {
       .map((t) => ({ ...t, devices: byUser.get(t.userId), alertState: this.tripAlerts.get(t.id)?.state ?? null })));
   }
   async saveTripAlertState(tripId, state, at) { this.tripAlerts.set(tripId, { state: copy(state), at }); }
+  async listFriendArrivalTrips(from, to, now) {
+    const phones = new Map();   // user id -> phones that want friends' arrivals
+    for (const d of this.devices.values()) {
+      const s = this.sessions.get(d.sessionHash);
+      if (!s || s.userId !== d.userId || s.expiresAt <= now || this.friendAlertsOff.has(d.token)) continue;
+      if (!phones.has(d.userId)) phones.set(d.userId, []);
+      phones.get(d.userId).push({ token: d.token, env: d.env });
+    }
+    const watchers = new Map();   // trip owner's id -> their friends' phones
+    for (const f of this.friendships) {
+      if (f.status !== 'accepted') continue;
+      for (const [owner, friend] of [[f.requesterId, f.addresseeId], [f.addresseeId, f.requesterId]]) {
+        if (!phones.has(friend)) continue;
+        if (!watchers.has(owner)) watchers.set(owner, []);
+        watchers.get(owner).push(...phones.get(friend));
+      }
+    }
+    return copy([...this.trips.values()]
+      .filter((t) => t.departAt >= from && t.departAt <= to && watchers.has(t.userId) && !this.friendArrivals.has(t.id))
+      .sort((a, b) => a.departAt - b.departAt)
+      .map((t) => ({ ...t, username: (this.users.get(t.userId) || {}).username || null, devices: watchers.get(t.userId) })));
+  }
+  async markFriendArrival(tripId, at) { this.friendArrivals.set(tripId, at); }
 
   async getRecorderReads() {
     return Object.fromEntries([...this.recorder].map(([s, r]) => [s, { at: r.at, idle: r.idle }]));

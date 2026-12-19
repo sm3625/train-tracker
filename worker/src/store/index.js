@@ -81,6 +81,13 @@
                                                               alertState is what saveTripAlertState() last kept, or null
      saveTripAlertState(tripId, state, at)                    deleteTrip() and deleteUser() drop it too;
                                                               deleteUser() drops the account's devices
+     setFriendAlerts(token, on)                               whether that phone hears when friends arrive (on by
+                                                              default; forgotten with the device)
+     listFriendArrivalTrips(from, to, now) -> [trip + { username, devices: [{ token, env }] }]
+                                                              trips departing in [from, to] not yet marked, whose
+                                                              owner has friends with phones as listAlertTrips() has
+                                                              them (and friends' arrivals on): devices are theirs
+     markFriendArrival(tripId, at)                            friends were told; deleteTrip()/deleteUser() drop it
 
    The delay recorder's tables (src/delays.js), in the same database though nothing in them is about people:
      getRecorderReads() -> { [source]: { at, idle } }         when each source was last read

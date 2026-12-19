@@ -3,7 +3,7 @@
    them like any other operator. The railroads are listed in agencies.js. Keys live only in this worker's
    secrets; nothing it returns contains them.
 
-   GET /v1/trains    { Metrolink: [train…], LIRR: [train…], … }   (feed health in the X-Feed-Status header)
+   GET /v1/trains    { Metrolink: [train…], LIRR: [train…], … }   (status + per-provider freshness in response headers)
    GET /v1/stations  { code: { code, name, label, city, state, lat, lon } }
 
    It also serves Trackside accounts (/v1/auth/…, /v1/me…): see accounts.js.
@@ -19,7 +19,7 @@ import { buildTrains, railFilter, feedSilence, GONE_MS } from './trains.js';
 import { due, observe, summarize, HISTORY } from './delays.js';
 import { storeFor } from './store/index.js';
 import { pusherFor } from './push.js';
-import { watchedTrips, sourceOf, pushTripAlerts } from './notify.js';
+import { watchedTrips, sourceOf, pushTripAlerts, arrivalTrips, pushFriendArrivals } from './notify.js';
 import { sharePage, appleAssociation, androidAssociation } from './share.js';
 import SCHEDULES from './schedules.json' with { type: 'json' };
 
@@ -115,11 +115,14 @@ async function railroad(a, env, ctx, now, mayRebuild, budget) {
   const sources = [['vehicles', a.vehicles], ['trips', a.trips]].filter(([, f]) => f);
   const fresh = Math.min(...sources.map(([, f]) => f.fresh));
   const built = await sharedGet('built ' + a.id, budget);
-  if (built && (built.age < fresh || (built.age < KEEP_STALE / 6 && !mayRebuild()))) return JSON.parse(built.body);
+  if (built && (built.age < fresh || (built.age < KEEP_STALE / 6 && !mayRebuild()))) {
+    const old = JSON.parse(built.body);
+    return { ...old, feedAgeSec: (Number.isFinite(old.feedAgeSec) ? old.feedAgeSec : 0) + built.age };
+  }
   // a rebuild needs one fetch per feed and one cache write; without that much left this request, serve what there is
   if (budget && budget.left < sources.length + 1) {
-    if (built && built.age < KEEP_STALE) { const old = JSON.parse(built.body); return { trains: old.trains, status: 'waiting: showing the last build' }; }
-    return { trains: [], status: 'waiting: request limit, will retry' };
+    if (built && built.age < KEEP_STALE) { const old = JSON.parse(built.body); return { trains: old.trains, status: 'waiting: showing the last build', feedAgeSec: (Number.isFinite(old.feedAgeSec) ? old.feedAgeSec : 0) + built.age }; }
+    return { trains: [], status: 'waiting: request limit, will retry', feedAgeSec: null };
   }
   try {
     // one feed lost costs what it adds, not the railroad: trains still come from the other (FrontRunner's trip updates)
@@ -134,12 +137,13 @@ async function railroad(a, env, ctx, now, mayRebuild, budget) {
     const quiet = feedSilence(feeds, now);   // a feed that answers but has stopped updating (see GONE_MS)
     const status = err ? 'stale: ' + scrub(err.error, env)
       : quiet > GONE_MS ? `stale: the feed hasn't updated in ${Math.round(quiet / 3600000)} h; its trains are left out` : 'ok';
-    const result = { trains, status };
+    const feedAgeSec = Math.max(...got.map((g) => g.age), quiet == null ? 0 : quiet / 1000);
+    const result = { trains, status, feedAgeSec };
     sharedPut('built ' + a.id, JSON.stringify(result), ctx, budget);
     return result;
   } catch (err) {
-    if (built && built.age < KEEP_STALE) { const old = JSON.parse(built.body); return { trains: old.trains, status: 'stale: ' + scrub(err.message, env) }; }
-    return { trains: [], status: 'error: ' + scrub(err.message, env) };
+    if (built && built.age < KEEP_STALE) { const old = JSON.parse(built.body); return { trains: old.trains, status: 'stale: ' + scrub(err.message, env), feedAgeSec: (Number.isFinite(old.feedAgeSec) ? old.feedAgeSec : 0) + built.age }; }
+    return { trains: [], status: 'error: ' + scrub(err.message, env), feedAgeSec: null };
   }
 }
 
@@ -189,11 +193,12 @@ export async function recordDelays(env, now = Date.now()) {
   const done = [];
   // pushed trip alerts (notify.js): the saved trips to watch, when there's a way to push
   const pusher = pusherFor(env);
-  let watched = [];
+  let watched = [], arriving = [];
   if (pusher) {
     try { watched = await watchedTrips(store, now); } catch (err) { console.error('trip alerts:', err.message); }
+    try { arriving = await arrivalTrips(store, now); } catch (err) { console.error('friend arrivals:', err.message); }
   }
-  const watchedSources = new Set(watched.map((t) => sourceOf(t.provider)));
+  const watchedSources = new Set([...watched, ...arriving].map((t) => sourceOf(t.provider)));
   for (const source of due(recorderSources(env), await store.getRecorderReads(), now, undefined, watchedSources)) {
     const state = await store.getRecorderState(source);
     let trains;
@@ -214,6 +219,12 @@ export async function recordDelays(env, now = Date.now()) {
       try {
         item.pushed = await pushTripAlerts({ store, pusher, trips: mine, trains, now, canSend: () => spend(budget) });
       } catch (err) { console.error('trip alerts:', source, err.message); }
+    }
+    const theirs = arriving.filter((t) => sourceOf(t.provider) === source);
+    if (theirs.length) {
+      try {
+        item.arrivals = await pushFriendArrivals({ store, pusher, trips: theirs, trains, now, canSend: () => spend(budget) });
+      } catch (err) { console.error('friend arrivals:', source, err.message); }
     }
     done.push(item);
   }
@@ -278,16 +289,18 @@ export default {
     if (url.pathname === '/v1/delays') return delays(url, req, env);
     if (url.pathname === '/v1/trains') {
       const now = Date.now();
-      const result = {}, status = {};
+      const result = {}, status = {}, health = {};
       let rebuilds = REBUILDS_PER_REQUEST;
       const budget = { left: SUBREQUEST_BUDGET };
       await Promise.all(AGENCIES.map(async (a) => {
         const r = await railroad(a, env, ctx, now, () => rebuilds-- > 0, budget);
         result[a.provider] = r.trains;
         status[a.provider] = r.status;
+        health[a.provider] = { status: r.status, trainCount: r.trains.length, ageSec: Number.isFinite(r.feedAgeSec) ? Math.max(0, Math.round(r.feedAgeSec)) : null };
       }));
-      // feed health goes in a header so the body stays shaped like Amtraker's (an object of train arrays)
-      return json(result, req, env, { 'Cache-Control': 'public, max-age=15', 'X-Feed-Status': JSON.stringify(status), 'Access-Control-Expose-Headers': 'X-Feed-Status' });
+      // Health is separate from the Amtraker-shaped body so old clients keep working.
+      return json(result, req, env, { 'Cache-Control': 'public, max-age=15', 'X-Feed-Status': JSON.stringify(status),
+        'X-Feed-Health': JSON.stringify(health), 'Access-Control-Expose-Headers': 'X-Feed-Status, X-Feed-Health' });
     }
     if (url.pathname === '/') return new Response('Trackside feeds. See /v1/trains and /v1/stations.', { headers: { 'Content-Type': 'text/plain' } });
     return new Response('Not found', { status: 404 });

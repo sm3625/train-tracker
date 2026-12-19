@@ -16,8 +16,10 @@
    DELETE /v1/me              { password }                   -> 204              (deletes the account and its data)
    GET    /v1/me/data                                         -> { data }
    PUT    /v1/me/data         { data }                       -> { data }         (merged: the newer copy of each key wins)
-   PUT    /v1/me/devices      { token, platform: 'ios' }     -> { push }         (this phone wants trip alerts pushed;
-                                                              push: whether the worker can send them; notify.js)
+   PUT    /v1/me/devices      { token, platform: 'ios', friends? }  -> { push }  (this phone wants trip alerts pushed;
+                                                              push: whether the worker can send them; notify.js.
+                                                              friends: false stops friends' arrivals to it, true
+                                                              starts them again; left out, unchanged)
    DELETE /v1/me/devices/:token                               -> 204              (no more alerts to this phone)
    GET    /v1/me/trips                                        -> { trips }        (soonest first)
    POST   /v1/me/trips        { provider, num, date, route, from, to }  -> 201 { trip }
@@ -482,6 +484,7 @@ export async function handleAccounts(req, env, ctx, url) {
       if (!/^[0-9a-f]{32,200}$/.test(token)) throw new ApiError(400, 'bad_token', 'That isn’t a push token.');
       if (b.platform !== 'ios') throw new ApiError(400, 'bad_platform', 'Push alerts are for iPhones for now.');
       await store.putDevice({ token, userId: user.id, sessionHash, platform: b.platform, at: now });
+      if (typeof b.friends === 'boolean') await store.setFriendAlerts(token, b.friends);
       return json({ push: !!pusherFor(env) }, req, env, noStore);
     }
     const device = req.method === 'DELETE' && /^\/v1\/me\/devices\/([0-9a-fA-F]{32,200})$/.exec(url.pathname);

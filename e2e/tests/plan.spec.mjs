@@ -57,6 +57,22 @@ test('NJ Transit trains can be planned', async ({ page }) => {
   await expect(page.locator('.plan-res', { hasText: 'NJ Transit' }).first()).toBeVisible();
 });
 
+test('the planner finds and displays an itinerary with one train change', async ({ page }) => {
+  await openSite(page);
+  await openPlanner(page);
+  await page.locator('#planDate').fill(dayFor('Amtrak', 'VRE'));
+  await page.locator('#planFrom').fill('New York Penn');
+  await page.locator('#planFromSugg .sg-opt').first().click();
+  await page.locator('#planTo').fill('Manassas');
+  await page.locator('#planToSugg .sg-opt').filter({ hasText: 'VRE' }).first().click();
+  await page.locator('#planForm').getByRole('button', { name: 'Find trains' }).click();
+  const connection = page.locator('.plan-res').filter({ hasText: '1 change at' }).first();
+  await expect(connection).toBeVisible();
+  await expect(connection).toContainText('New York Penn');
+  await expect(connection).toContainText('Manassas');
+  await expect(connection.locator('.journey-segment')).toHaveCount(2);
+});
+
 test('station suggestions come from every railroad, best match first', async ({ page }) => {
   await openSite(page);
   await openPlanner(page);

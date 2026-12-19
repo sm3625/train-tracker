@@ -385,6 +385,17 @@ button:disabled { cursor: default; opacity: .45; }
 .key b { color: var(--ink); font-weight: 600; margin-left: auto; }
 .sw { width: 10px; height: 10px; border-radius: 3px; background: var(--sig); flex: none; }
 .summary small { font-size: var(--fs-caption); color: var(--faint); }
+.health-list { padding: 0 16px 12px; display: grid; gap: 1px; }
+.health-row { display: grid; grid-template-columns: 9px minmax(0, 1fr) auto; align-items: center; gap: 9px; padding: 8px 0; border-top: .5px solid var(--rule); font-size: var(--fs-footnote); }
+.health-row:first-child { border-top: 0; }
+.health-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--none); }
+.health-row.current .health-dot { background: var(--ok); }
+.health-row.aging .health-dot { background: var(--late); }
+.health-row.stale .health-dot, .health-row.unavailable .health-dot { background: var(--bad); }
+.health-name { min-width: 0; font-weight: 600; }
+.health-detail { color: var(--muted); text-align: right; }
+.health-explain { grid-column: 2 / -1; margin-top: -5px; color: var(--faint); font-size: var(--fs-caption); overflow-wrap: anywhere; }
+.health-empty { padding: 4px 0; font-size: var(--fs-footnote); color: var(--muted); }
 
 /* sticky over the list: a material the rows scroll under */
 .listbar {
@@ -1117,6 +1128,52 @@ select:focus-visible { box-shadow: var(--ring); outline: none; }
 #homeMore h3 { margin-bottom: 12px; }
 
 /* friends */
+/* friends' trips: a timeline, after Flighty's All Flights */
+.ft-chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 calc(-1 * var(--gut)) 4px; padding: 0 var(--gut) 8px; scrollbar-width: none; }
+.ft-chips::-webkit-scrollbar { display: none; }
+.ft-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.ft-chip .ft-av { width: 22px; height: 22px; font-size: 9px; margin-left: -6px; }
+.ft-line { list-style: none; margin: 0; padding: 0; }
+.ft-row { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; }
+.ft-side { display: grid; justify-items: center; align-content: start; gap: 4px; padding-top: 14px; text-align: center; }
+.ft-av {
+  display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; flex: none;
+  background: hsl(var(--av) 62% 62%); color: #fff; font-size: var(--fs-headline); font-weight: 600; letter-spacing: -.01em;
+}
+.ft-who { max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-caption); color: var(--muted); }
+.ft-until { font-size: var(--fs-caption); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink); }
+.ft-enroute .ft-until { color: var(--ok); }
+.ft-cancelled .ft-until { color: var(--bad-text); }
+.ft-arrived .ft-until { color: var(--muted); }
+.ft-card {
+  display: grid; gap: 6px; width: 100%; min-width: 0; padding: 14px 4px 16px 0; border: 0; background: none; color: var(--ink);
+  text-align: left; box-shadow: inset 0 -.5px 0 var(--rule); transition: opacity .15s ease;
+}
+.ft-card:active { opacity: .55; transition-duration: 0s; }
+.ft-top { display: flex; justify-content: space-between; gap: 8px; font-size: var(--fs-footnote); color: var(--muted); }
+.ft-num { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ft-state { flex: none; }
+.ft-state b { font-weight: 600; color: var(--sig-text); }
+.ft-state.sig-ok b { color: var(--ok); }
+.ft-state.sig-bad b { color: var(--bad-text); }
+.ft-title { font-size: var(--fs-headline); font-weight: 600; line-height: 1.25; letter-spacing: -.016em; }
+.ft-title i { font-style: normal; font-weight: 400; color: var(--muted); }
+.ft-times { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
+.ft-t { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ft-t b { font-weight: 600; }
+.ft-t sup { font-size: var(--fs-caption); font-weight: 600; color: var(--muted); margin-left: 1px; }
+.ft-code { color: var(--muted); }
+.ft-ico { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--sig, var(--faint)); color: #fff; }
+.ft-ico svg { width: 13px; height: 13px; }
+.ft-t.sig-ok b { color: var(--ok); }
+.ft-t.sig-late b { color: var(--late-text); }
+.ft-t.sig-bad b { color: var(--bad-text); }
+.ft-t.sig-bad { --sig: var(--bad); }
+.ft-t.sig-none, .ft-sched { --sig: var(--fill-2); }
+.ft-sched .ft-ico, .ft-t.sig-none .ft-ico { color: var(--muted); }
+.ft-arrived .ft-card { opacity: .7; }
+.ft-conn { margin-left: 84px; padding: 12px 0; font-size: var(--fs-footnote); color: var(--muted); box-shadow: inset 0 -.5px 0 var(--rule); }
+.ft-conn b { color: var(--ink); font-weight: 600; }
 #frSec .btn { margin-top: 12px; }
 .mt-who { color: var(--ink); }
 .fr-badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin: 0 0 0 8px; padding: 0 4px; border-radius: 9px; background: var(--bad); color: #fff; font-size: var(--fs-caption); font-weight: 700; }
@@ -1141,6 +1198,8 @@ select:focus-visible { box-shadow: var(--ring); outline: none; }
 /* trip planner */
 .plan-card { width: min(560px, 100%); }
 .plan-mode { margin-bottom: 16px; }
+.acct-form .plan-transfers { display: flex; align-items: center; gap: 8px; font-size: var(--fs-footnote); font-weight: 400; color: var(--muted); }
+.plan-transfers input { width: 17px; height: 17px; accent-color: var(--tint); }
 .plan-st { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 12px 8px; align-items: end; }
 .plan-field { position: relative; min-width: 0; }
 .plan-field .sugg { position: static; margin-top: 8px; max-height: 260px; box-shadow: 0 0 0 .5px var(--glass-line), var(--shadow); }   /* in the form, so the dialog doesn't cut it off */
@@ -1161,7 +1220,14 @@ select:focus-visible { box-shadow: var(--ring); outline: none; }
 .plan-res b { font-size: var(--fs-body); font-weight: 600; }
 .plan-res .pr-leg { font-size: var(--fs-footnote); }
 .plan-res small { display: block; font-size: var(--fs-footnote); color: var(--muted); }
-.plan-res .btn { grid-row: 1 / span 3; grid-column: 2; }
+.plan-res .btn { grid-row: 1 / span 5; grid-column: 2; align-self: center; }
+.journey-main { min-width: 0; display: grid; gap: 5px; }
+.journey-summary { font-weight: 600; color: var(--ink) !important; }
+.journey-segments { display: grid; gap: 5px; padding-top: 2px; }
+.journey-segment { display: grid; gap: 1px; border-left: 2px solid var(--tint); padding-left: 9px; }
+.journey-segment b { font-size: var(--fs-footnote); }
+.journey-segment small { color: var(--muted); }
+.journey-transfer { padding-left: 11px; color: var(--tint); font-size: var(--fs-caption); font-weight: 600; }
 .plan-pick { display: grid; gap: 16px; }
 .plan-pick .pp-sel { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 @media (max-width: 480px) { .plan-pick .pp-sel { grid-template-columns: 1fr; } }
@@ -1591,6 +1657,7 @@ select:focus-visible { box-shadow: var(--ring); outline: none; }
         </div></fieldset>
         <label class="check"><input type="checkbox" id="simplifyToggle"> Simplify display</label>
         <label class="check" id="alertsRow" hidden><input type="checkbox" id="alertsToggle"> Alerts for my trips</label>
+        <label class="check" id="frAlertsRow" hidden><input type="checkbox" id="frAlertsToggle"> When friends arrive</label>
         <button type="button" class="fb-row" id="fbSettings" hidden>Send feedback<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></button>
       </div>
     </div>
@@ -1624,6 +1691,10 @@ select:focus-visible { box-shadow: var(--ring); outline: none; }
           </div>
           <div id="provGroups"></div>
         </div>
+        <details class="summary" id="feedHealth">
+          <summary><span id="healthSummary">Railroad data status</span><svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+          <div class="health-list" id="healthList"><p class="health-empty">Per-railroad freshness appears when feed status is available.</p></div>
+        </details>
         <details class="summary" id="summary">
           <summary><span id="sumText">Waiting for the first update.</span><svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
           <div class="sum-body">
@@ -1876,7 +1947,7 @@ select:focus-visible { box-shadow: var(--ring); outline: none; }
     <button type="button" class="icon-btn acct-x" data-close aria-label="Close">×</button>
     <h2 id="planTitle">Plan a trip</h2>
     <section id="planSearch">
-      <p class="acct-lede">Find trains on any day, from published timetables.</p>
+      <p class="acct-lede">Plan a direct train or a one-change journey from published timetables.</p>
       <div class="seg plan-mode" role="radiogroup" aria-label="Find by">
         <label><input type="radio" name="planMode" value="stations" checked><span>By station</span></label>
         <label><input type="radio" name="planMode" value="number"><span>By train number</span></label>
@@ -1889,6 +1960,7 @@ select:focus-visible { box-shadow: var(--ring); outline: none; }
           <div class="plan-field"><label>To<input id="planTo" autocomplete="off" placeholder="Station or city" role="combobox" aria-expanded="false" aria-controls="planToSugg" aria-autocomplete="list"></label><div class="sugg" id="planToSugg" role="listbox" aria-label="To station suggestions" hidden></div></div>
         </div>
         <label class="plan-num" hidden>Train number<input id="planNum" inputmode="numeric" autocomplete="off" placeholder="For example 5"></label>
+        <label class="plan-transfers" id="planTransferOption"><input type="checkbox" id="planTransfers" checked> Include one change of trains</label>
         <p class="acct-err" role="alert" hidden></p>
         <button type="submit" class="btn primary">Find trains</button>
       </form>
@@ -6434,6 +6506,7 @@ $('#settings').addEventListener('change', (e) => {
   else if (i.name === 'density') setDensity(i.value);
   else if (i.id === 'simplifyToggle') setSimplify(i.checked);
   else if (i.id === 'alertsToggle') setTripAlerts(i.checked, true);
+  else if (i.id === 'frAlertsToggle') setFriendAlerts(i.checked);
 });
 function setSimplify(on, save = true) {
   prefs.simplify = on;
@@ -7032,6 +7105,88 @@ function runsByNumber(num, n) {
   for (const a of tt.agencies) for (const t of a.byNum.get(num) || []) if (runsOn(a.services[t[2]], n)) out.push(runOf(a, t, n));
   return dedupe(out, (r) => r.provider + '|' + r.stops[0].dep);
 }
+/* Find direct runs and one-change itineraries using the same merged station places as autocomplete. Transfer planning
+   indexes the relatively small set of timetable runs for the queried date, rather than rescanning every railroad for
+   every possible interchange. Times are compared as instants; station-local dates are used for service-day lookup. */
+function planJourneys(from, to, n, includeChanges = true) {
+  const directLegs = from.members.flatMap((f) => to.members.filter((t) => t.a === f.a).map((t) => [f, t]));
+  const direct = dedupe(directLegs.flatMap(([f, t]) => runsBetween(f, t, n)),
+    (x) => `${x.run.provider}|${x.run.num}|${x.run.stops[x.i].dep}`)
+    .map((leg) => ({ legs: [leg], transfer: null }));
+  if (!includeChanges) return direct;
+
+  const { places } = ttPlaces();
+  const placeByCode = new Map();
+  places.forEach((p, pi) => p.members.forEach((m) => placeByCode.set(`${m.a.provider}|${m.a.stations[m.i][0]}`, pi)));
+  const sourceMembers = new Map(), targetMembers = new Map();
+  for (const m of from.members) sourceMembers.set(m.a.provider, [...(sourceMembers.get(m.a.provider) || []), m]);
+  for (const m of to.members) targetMembers.set(m.a.provider, [...(targetMembers.get(m.a.provider) || []), m]);
+  const sourceAgencies = new Set(from.members.map((m) => m.a));
+  const targetAgencies = new Set(to.members.map((m) => m.a));
+  const runsFor = (agencies, offsets) => {
+    const out = [];
+    for (const a of agencies) for (let ti = 0; ti < a.trains.length; ti++) {
+      const t = a.trains[ti];
+      for (const off of offsets) {
+        const sd = addDays(n, off);
+        if (!runsOn(a.services[t[2]], sd)) continue;
+        const run = runOf(a, t, sd);
+        run._planKey = `${a.provider}|${ti}|${sd}`;
+        out.push(run);
+      }
+    }
+    return out;
+  };
+  const firstRuns = runsFor(sourceAgencies, [1, 0, -1, -2, -3, -4]);
+  const secondRuns = runsFor(targetAgencies, [2, 1, 0, -1, -2, -3, -4]);
+  const departures = new Map();
+  for (const run of secondRuns) for (let i = 0; i < run.stops.length - 1; i++) {
+    const s = run.stops[i], pi = placeByCode.get(`${run.provider}|${s.code}`);
+    if (pi == null || !Number.isFinite(s.dep)) continue;
+    const key = `${pi}|${localYmd(s.dep, s.tz)}`;
+    if (!departures.has(key)) departures.set(key, []);
+    departures.get(key).push({ run, i, at: s.dep });
+  }
+  const targetCodes = new Map();
+  for (const [provider, members] of targetMembers) targetCodes.set(provider, new Set(members.map((m) => m.a.stations[m.i][0])));
+
+  const connections = [], seen = new Set(), minChange = 15 * 60000, maxWait = 4 * 60 * 60000;
+  for (const run of firstRuns) {
+    for (const origin of sourceMembers.get(run.provider) || []) {
+      const fromCode = origin.a.stations[origin.i][0];
+      const i = run.stops.findIndex((s) => s.code === fromCode);
+      if (i < 0 || localYmd(run.stops[i].dep, run.stops[i].tz) !== n) continue;
+      for (let j = i + 1; j < run.stops.length; j++) {
+        const arrival = run.stops[j].arr || run.stops[j].dep;
+        const transferPlaceId = placeByCode.get(`${run.provider}|${run.stops[j].code}`);
+        if (transferPlaceId == null || !Number.isFinite(arrival)) continue;
+        // No need to offer a change where this first train already reaches the requested destination.
+        if ((targetMembers.get(run.provider) || []).some((m) => m.a.stations[m.i][0] === run.stops[j].code)) continue;
+        const transfer = places[transferPlaceId];
+        const dateAtTransfer = localYmd(arrival, run.stops[j].tz);
+        for (const next of departures.get(`${transferPlaceId}|${dateAtTransfer}`) || []) {
+          if (next.run._planKey === run._planKey || next.at < arrival + minChange || next.at > arrival + maxWait) continue;
+          const codes = targetCodes.get(next.run.provider);
+          if (!codes) continue;
+          let end = -1;
+          for (let k = next.i + 1; k < next.run.stops.length; k++) {
+            if (codes.has(next.run.stops[k].code)) { end = k; break; }
+          }
+          if (end < 0) continue;
+          const key = `${run._planKey}|${i}|${j}|${next.run._planKey}|${next.i}|${end}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          connections.push({ legs: [{ run, i, j }, { run: next.run, i: next.i, j: end }], transfer,
+            wait: next.at - arrival });
+        }
+      }
+    }
+  }
+  connections.sort((a, b) => a.legs[0].run.stops[a.legs[0].i].dep - b.legs[0].run.stops[b.legs[0].i].dep
+    || a.legs[1].run.stops[a.legs[1].i].dep - b.legs[1].run.stops[b.legs[1].i].dep);
+  // Keep the result set useful in busy hubs; direct choices remain visible alongside the best 16 connections.
+  return [...direct.slice(0, 16), ...connections.slice(0, 16)];
+}
 
 /* ---------------- trips: trains people plan to take or are taking, kept in their account ---------------- */
 let myTrips = session ? store.get('tripsCache', []) : [];   // the account's last copy, so trips show before the network answers
@@ -7493,6 +7648,37 @@ let alertsOn = store.get('tripAlerts', null);      // null: never asked; then th
 let alertState = store.get('alertState', {});      // trip id -> what the rules last saw, from evaluate()
 let alertPending = store.get('alertPending', {});  // notification id -> when, for the timed ones handed to the phone
 let alertsBusy = false, alertsAgain = false, alertOpen = null;
+/* Friends' arrivals: "@ann arrived at Boston". Pushed by the worker (notify.js pushFriendArrivals) to phones registered
+   for alerts; while the worker can't push, the app says so itself when it sees a friend's train get in. On with trip
+   alerts unless turned off. friendSeen: trip id -> 'going' (seen under way here) or 'told'. */
+let friendAlertsOn = store.get('friendAlerts', true);
+let friendSeen = store.get('friendSeen', {});
+function setFriendAlerts(on) {
+  friendAlertsOn = on;
+  store.set('friendAlerts', on);
+  if (session && pushToken && pushSession === session.token) api('PUT', '/v1/me/devices', { token: pushToken, platform: 'ios', friends: on }).catch(() => { pushSession = null; });
+  tripAlerts();
+}
+function friendArrivalNotes(now) {
+  const out = [];
+  for (const p of friendTrips) {
+    if (friendSeen[p.id] === 'told') continue;
+    const live = liveForTrip(p);
+    if (!live) continue;
+    if (!tripDone(p)) { if (!live.cancelled) friendSeen[p.id] = 'going'; continue; }
+    // only a trip this phone saw under way: one already in when the app opened isn't news
+    if (friendSeen[p.id] === 'going' && !live.cancelled) {
+      const st = ftState(p);
+      const late = st.arrDelay != null && st.arrDelay >= 5 ? `${st.arrDelay} min late` : 'on time';
+      if (now - st.arr < 30 * 60000) out.push({ kind: 'friend-arrived', key: `${p.id}:arrived`, trip: p.id,
+        title: `@${p.username} arrived at ${p.to.name}`, body: `${/^\d/.test(p.num) ? 'Train ' : ''}${p.num}${p.route ? ' ' + p.route : ''} from ${p.from.name}, ${late}.` });
+    }
+    friendSeen[p.id] = 'told';
+  }
+  for (const id of Object.keys(friendSeen)) if (!friendTrips.some((p) => p.id === id)) delete friendSeen[id];
+  store.set('friendSeen', friendSeen);
+  return out;
+}
 /* Notification ids are numbers (Android needs a 32-bit int), the same one for the same alert every time. */
 const noteId = (key) => { let h = 7; for (const c of key) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0; return (h & 0x7fffffff) || 1; };
 async function alertsAllowed(ask) {
@@ -7510,6 +7696,7 @@ async function setTripAlerts(on, fromSettings = false) {
   alertsOn = on;
   store.set('tripAlerts', on);
   $('#alertsToggle').checked = on;
+  $('#frAlertsRow').hidden = !on;
   tripAlerts();
 }
 async function tripAlerts() {
@@ -7532,6 +7719,9 @@ async function tripAlerts() {
         }
         for (const r of A.reminders(p, snap, now)) want[noteId(r.key)] = r;
       }
+    }
+    if (on && friendAlertsOn) {
+      try { const f = friendArrivalNotes(now); if (!pushOn) fire.push(...f); } catch { /* friends' list not loaded yet */ }
     }
     syncPush(on);
     for (const id of Object.keys(alertState)) if (!on || !myTrips.some((p) => p.id === id)) delete alertState[id];
@@ -7577,7 +7767,7 @@ function syncPush(on) {
 }
 /* Tapping an alert opens its trip's train, once the trains have loaded (the tap may have started the app). */
 function openAlertTrip() {
-  const p = alertOpen && myTrips.find((q) => q.id === alertOpen);
+  const p = alertOpen && (myTrips.find((q) => q.id === alertOpen) || friendTrips.find((q) => q.id === alertOpen));
   if (!p || (!lastOk && !lastError)) return;
   alertOpen = null;
   closeTopmost();
@@ -7586,6 +7776,8 @@ function openAlertTrip() {
 if (nativeNotes) {
   $('#alertsRow').hidden = false;
   $('#alertsToggle').checked = alertsOn === true;
+  $('#frAlertsRow').hidden = alertsOn !== true;
+  $('#frAlertsToggle').checked = friendAlertsOn;
   nativeNotes.addListener('localNotificationActionPerformed', (a) => {
     alertOpen = a?.notification?.extra?.trip || null;
     openAlertTrip();
@@ -7596,7 +7788,7 @@ if (nativePush) {
     pushToken = value;
     store.set('pushToken', value);
     if (!session || pushSession !== session.token) return;
-    try { setPushOn(!!(await api('PUT', '/v1/me/devices', { token: value, platform: 'ios' })).push); }
+    try { setPushOn(!!(await api('PUT', '/v1/me/devices', { token: value, platform: 'ios', friends: friendAlertsOn })).push); }
     catch { pushSession = null; setPushOn(false); }   // tried again on the next update
   });
   nativePush.addListener('registrationError', () => { pushSession = null; setPushOn(false); });
@@ -7749,6 +7941,81 @@ function friendsOnHTML(t) {
   const on = friendTrips.filter((p) => p.provider === t.provider && p.num === plainNum(t.num) && p.date === serviceDateOf(t));
   return on.length ? `<p class="d-friends">${on.map((p) => `<b>@${esc(p.username)}</b> is on this train, ${esc(p.from.name)} to ${esc(p.to.name)}.`).join('<br>')}</p>` : '';
 }
+/* Friends' trips as a timeline, after Flighty's All Flights: whose trip and how long until it leaves on the left, the
+   trip on the right, with live times coloured by delay. Chips narrow it to today's trips or one friend. A trip stays
+   for a few hours after it gets in, marked Arrived. */
+const FT_KEEP_MS = 3 * 3600000;
+let ftFilter = store.get('ftFilter', 'all');   // 'all', 'today', or a friend's username
+/* A friend's trip as it stands: when it leaves and gets in (live estimates once running), and its state. */
+function ftState(p) {
+  const live = liveForTrip(p);
+  const out = { live, dep: p.from.at, arr: p.to.at, depDelay: null, arrDelay: null, phase: 'sched', cancelled: false };
+  if (!live) { if (tripDone(p)) out.phase = 'arrived'; return out; }
+  out.cancelled = !!live.cancelled;
+  const i = live.stops.findIndex((s) => s.code === p.from.code);
+  const j = live.stops.findIndex((s, k) => k > i && s.code === p.to.code);
+  if (i >= 0) { const s = live.stops[i]; out.dep = ms(s.dep || s.schDep) || out.dep; out.depDelay = diffMin(s.dep, s.schDep); }
+  if (j >= 0) { const s = live.stops[j]; out.arr = ms(s.arr || s.schArr) || out.arr; out.arrDelay = diffMin(s.arr, s.schArr); }
+  out.phase = out.cancelled ? 'cancelled' : tripDone(p) ? 'arrived' : i >= 0 && live.lastIdx >= i ? 'enroute' : 'before';
+  return out;
+}
+function ftShown(p) {
+  if (!tripDone(p)) return true;
+  return Date.now() - ftState(p).arr < FT_KEEP_MS;
+}
+/* Initials and a steady colour for each username, in place of a photo. */
+function ftAvatar(name) {
+  const parts = String(name).split(/[_\d]+/).filter(Boolean);
+  const ini = (parts.length > 1 ? parts[0][0] + parts[1][0] : String(name)[0] || '?').toUpperCase();
+  let h = 0;
+  for (const c of String(name)) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0;
+  return `<span class="ft-av" style="--av:${Math.abs(h) % 360}" aria-hidden="true">${esc(ini)}</span>`;
+}
+/* "40 min", "22 hours", "3 days" until it leaves; or where it is now. */
+function ftUntil(p, st) {
+  if (st.phase === 'cancelled') return 'Cancelled';
+  if (st.phase === 'arrived') return 'Arrived';
+  if (st.phase === 'enroute') return 'En route';
+  const m = Math.round((st.dep - Date.now()) / 60000);
+  if (m < 1) return 'Now';
+  if (m < 60) return m + ' min';
+  if (m < 1440) return plural(Math.floor(m / 60), 'hour');
+  const days = Math.round((ymdUtc(localYmd(st.dep, LOCAL_TZ)) - ymdUtc(localYmd(Date.now(), LOCAL_TZ))) / 86400000);
+  return plural(days, 'day');
+}
+const ftDelayWord = (d) => (d == null ? '' : shortDelta(d));
+/* The card's top right: the date until the train is running, then how it's doing. */
+function ftStatus(p, st) {
+  const tone = (d) => 'sig-' + sig(d);
+  if (st.phase === 'cancelled') return '<span class="ft-state sig-bad"><b>Cancelled</b></span>';
+  if (st.phase === 'arrived') return `<span class="ft-state ${tone(st.arrDelay)}">Arrived${st.arrDelay != null ? ` <b>${esc(ftDelayWord(st.arrDelay))}</b>` : ''}</span>`;
+  if (st.phase === 'enroute') return `<span class="ft-state ${tone(st.arrDelay)}">Arrives <b>${esc(ftDelayWord(st.arrDelay) || 'On time')}</b></span>`;
+  if (st.phase === 'before') return `<span class="ft-state ${tone(st.depDelay)}">Departs <b>${esc(ftDelayWord(st.depDelay) || 'On time')}</b></span>`;
+  return `<span class="ft-state">${esc(dayWord(p.from.at, p.from.tz))}</span>`;
+}
+const FT_DEP = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 10.5l5-5M6 5.5h4.5V10"/></svg>';
+const FT_ARR = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 5.5l5 5M10.5 6v4.5H6"/></svg>';
+/* A stop's code where it has a real one; commuter stations show only the time. */
+const ftCode = (code) => (code && codeLabel(code) === code && code.length <= 4 ? `<span class="ft-code">${esc(code)}</span> ` : '');
+function ftCard(p, st) {
+  const live = st.live && st.phase !== 'sched';
+  const time = (stop, at, delay, ico, sel) => `<span class="ft-t ${live ? 'sig-' + sig(delay) : 'ft-sched'}"><span class="ft-ico">${ico}</span>${ftCode(stop.code)}<b>${esc(clockZ(at, stop.tz))}</b>${sel}</span>`;
+  const k = Math.round((ymdUtc(localYmd(st.arr, p.to.tz)) - ymdUtc(localYmd(st.dep, p.from.tz))) / 86400000);
+  return `<button type="button" class="ft-card" data-ftrip="${esc(p.id)}">`
+    + `<span class="ft-top"><span class="ft-num">${p.provider !== 'Amtrak' ? esc(provName(p.provider)) + ' ' : ''}${esc(p.num)}${p.route ? ' · ' + esc(p.route) : ''}</span>${ftStatus(p, st)}</span>`
+    + `<span class="ft-title">${esc(p.from.name)} <i>to</i> ${esc(p.to.name)}</span>`
+    + `<span class="ft-times">${time(p.from, st.dep, st.depDelay, FT_DEP, '')}${time(p.to, st.arr, st.arrDelay, FT_ARR, k > 0 ? `<sup>+${k}</sup>` : '')}</span>`
+    + '</button>';
+}
+/* "4h 55m at Chicago", when a friend's next trip leaves from where this one gets in, within a day. */
+function ftConnection(p, list) {
+  const next = list.find((q) => q.username === p.username && q.from.at > p.from.at);
+  if (!next || next.from.code !== p.to.code) return '';
+  const gap = Math.round((next.from.at - p.to.at) / 60000);
+  if (gap <= 0 || gap > 1440) return '';
+  const h = Math.floor(gap / 60), m = gap % 60;
+  return `<li class="ft-conn"><b>${h ? h + 'h ' : ''}${m ? m + 'm' : ''}</b> at ${esc(p.to.name)}</li>`;
+}
 function renderFriendTrips() {
   const el = $('#frList'), n = session ? people.incoming.length : 0;
   const label = n ? `Friends, ${plural(n, 'request')} waiting` : 'Friends';
@@ -7764,13 +8031,34 @@ function renderFriendTrips() {
     el.innerHTML = '<p class="hint">See friends’ trains live. <button type="button" class="text-btn" id="frSignIn">Sign in to add friends</button></p>';
     return;
   }
-  const ahead = friendTrips.filter((p) => !tripDone(p));
+  const shown = friendTrips.filter(ftShown).sort((a, b) => a.from.at - b.from.at);
+  const ahead = shown.filter((p) => !tripDone(p));
   $('#frCount').textContent = ahead.length ? plural(ahead.length, 'trip') : '';
-  el.innerHTML = ahead.length ? `<div class="mt-list">${ahead.map((p) => tripCard(p, true)).join('')}</div>`
-    : `<p class="hint">${people.friends.length ? 'No friends’ trips coming up.' : 'Add friends to see their trips.'}</p>`;
+  if (!shown.length) {
+    el.innerHTML = `<p class="hint">${people.friends.length ? 'No friends’ trips coming up.' : 'Add friends to see their trips.'}</p>`;
+    return;
+  }
+  const who = [...new Set(shown.map((p) => p.username))].sort();
+  if (ftFilter !== 'all' && ftFilter !== 'today' && !who.includes(ftFilter)) ftFilter = 'all';
+  const today = localYmd(Date.now(), LOCAL_TZ);
+  const keep = (p) => ftFilter === 'all' ? true
+    : ftFilter === 'today' ? localYmd(p.from.at, LOCAL_TZ) === today || ftState(p).phase !== 'sched'
+    : p.username === ftFilter;
+  const list = shown.filter(keep);
+  const chip = (id, body) => `<button type="button" class="chip ft-chip" data-ft="${esc(id)}" aria-pressed="${ftFilter === id}">${body}</button>`;
+  const chips = `<div class="ft-chips" role="toolbar" aria-label="Show trips for">${chip('today', 'Today')}${chip('all', 'Everyone')}`
+    + (who.length > 1 ? who.map((u) => chip(u, ftAvatar(u) + '@' + esc(u))).join('') : '') + '</div>';
+  const rows = list.map((p) => {
+    const st = ftState(p);
+    return `<li class="ft-row ft-${st.phase}"><div class="ft-side">${ftAvatar(p.username)}<span class="ft-who">@${esc(p.username)}</span><span class="ft-until">${esc(ftUntil(p, st))}</span></div>${ftCard(p, st)}</li>`
+      + ftConnection(p, list);
+  }).join('');
+  el.innerHTML = chips + (list.length ? `<ol class="ft-line">${rows}</ol>` : '<p class="hint">No friends’ trips today.</p>');
 }
 $('#frList').addEventListener('click', (e) => {
   if (e.target.closest('#frSignIn')) { openAccount('auth', 'Sign in to add friends.'); return; }
+  const c = e.target.closest('[data-ft]');
+  if (c) { ftFilter = c.dataset.ft; store.set('ftFilter', ftFilter); renderFriendTrips(); return; }
   const b = e.target.closest('[data-ftrip]');
   const p = b && friendTrips.find((q) => q.id === b.dataset.ftrip);
   if (p) showTripTrain(p);
@@ -7986,6 +8274,7 @@ function syncPlanMode() {
   const byNum = planMode() === 'number';
   $('.plan-st').hidden = byNum;
   $('.plan-num').hidden = !byNum;
+  $('#planTransferOption').hidden = byNum;
 }
 /* Stations in the timetables for the planner's boxes, best first, from every railroad alike: the code, then names that
    start with what's typed, then names with a word that does, then names that merely contain it. */
@@ -8073,15 +8362,24 @@ function pickHTML(k) {
     + `<label>Get off at<select data-pp="to">${run.stops.map((s, i) => (i ? opt(s, i, last, s.arr) : '')).join('')}</select></label></div>`
     + `<p class="acct-err" role="alert" hidden></p><button type="button" class="btn primary" data-pp-add>Add to my trips</button></div>`;
 }
-function resultHTML({ run, i, j }, k) {
-  const a = run.stops[i], b = run.stops[j];
-  const added = myTrips.some((p) => p.provider === run.provider && p.num === run.num && p.date === run.date);
-  // a run listed for this day can leave the evening before; say which day it leaves
-  const early = localYmd(a.dep, a.tz) !== planN ? ` · leaves ${dayPhrase(a.dep, a.tz)}` : '';
-  return `<div class="plan-res"><div><b>${esc(run.num)} ${esc(run.route)}</b><small>${esc(run.label)} · ${esc(run.stops[0].name)} to ${esc(run.stops[run.stops.length - 1].name)}</small>`
-    + `<span class="pr-leg">${esc(clockZ(a.dep, a.tz))} ${esc(a.name)} → ${esc(clockZ(b.arr, b.tz))} ${esc(b.name)}${plusDays({ at: a.dep, tz: a.tz }, { at: b.arr, tz: b.tz })}</span>`
-    + `<small>${durText(Math.round((b.arr - a.dep) / 60000))}${early}</small></div>`
-    + `<button type="button" class="btn" data-add="${k}"${added ? ' disabled' : ''}>${added ? 'Added' : 'Add'}</button></div>`;
+function resultHTML(itinerary, k) {
+  const first = itinerary.legs[0], last = itinerary.legs.at(-1);
+  const start = first.run.stops[first.i], finish = last.run.stops[last.j];
+  const added = itinerary.legs.every(({ run }) => myTrips.some((p) => p.provider === run.provider && p.num === run.num && p.date === run.date));
+  const routeSummary = itinerary.transfer
+    ? `1 change at ${itinerary.transfer.name} · ${durText(Math.round(itinerary.wait / 60000))} to change`
+    : 'Direct';
+  const segments = itinerary.legs.map(({ run, i, j }, legIndex) => {
+    const a = run.stops[i], b = run.stops[j];
+    const early = localYmd(a.dep, a.tz) !== planN ? ` · leaves ${dayPhrase(a.dep, a.tz)}` : '';
+    return `<div class="journey-segment"><b>${esc(run.num)} ${esc(run.route)}</b>`
+      + `<small>${esc(run.label)} · ${esc(clockZ(a.dep, a.tz))} ${esc(a.name)} → ${esc(clockZ(b.arr, b.tz))} ${esc(b.name)}${plusDays({ at: a.dep, tz: a.tz }, { at: b.arr, tz: b.tz })}${early}</small></div>`
+      + (legIndex < itinerary.legs.length - 1 ? `<div class="journey-transfer">Change at ${esc(itinerary.transfer.name)}</div>` : '');
+  }).join('');
+  const overall = `${esc(clockZ(start.dep, start.tz))}–${esc(clockZ(finish.arr, finish.tz))} · ${durText(Math.round((finish.arr - start.dep) / 60000))}`;
+  return `<div class="plan-res"><div class="journey-main"><b>${esc(start.name)} → ${esc(finish.name)}</b>`
+    + `<small class="journey-summary">${esc(routeSummary)} · ${overall}</small><div class="journey-segments">${segments}</div></div>`
+    + `<button type="button" class="btn" data-add="${k}"${added ? ' disabled' : ''}>${added ? 'Added' : itinerary.legs.length > 1 ? 'Save itinerary' : 'Add to trips'}</button></div>`;
 }
 let planHits = [], planN = '';   // planN: the day searched, YYYYMMDD
 $('#planForm').addEventListener('submit', async (e) => {
@@ -8108,45 +8406,47 @@ $('#planForm').addEventListener('submit', async (e) => {
   const from = findStation($('#planFrom').value), to = findStation($('#planTo').value);
   if (!from || !to) { showErr(err, `Pick ${!from ? 'a start' : 'an end'} station from the list.`); return; }
   if (from === to) { showErr(err, 'Pick two different stations.'); return; }
-  // every railroad that stops at both places
-  const legs = from.members.flatMap((f) => to.members.filter((t) => t.a === f.a).map((t) => [f, t]));
-  if (!legs.length) { showErr(err, `No one railroad stops at both ${from.name} and ${to.name}. Trips with a change of trains can't be planned yet.`); return; }
-  planHits = dedupe(legs.flatMap(([f, t]) => runsBetween(f, t, n)), (x) => x.run.provider + '|' + x.run.num + '|' + x.run.stops[x.i].dep)
-    .sort((x, y) => x.run.stops[x.i].dep - y.run.stops[y.i].dep);
-  planRuns = planHits.map((h) => h.run);
+  planHits = planJourneys(from, to, n, $('#planTransfers').checked)
+    .sort((a, b) => a.legs[0].run.stops[a.legs[0].i].dep - b.legs[0].run.stops[b.legs[0].i].dep
+      || (a.legs.at(-1).run.stops[a.legs.at(-1).j].arr - b.legs.at(-1).run.stops[b.legs.at(-1).j].arr));
+  planRuns = planHits.flatMap((h) => h.legs.map((leg) => leg.run));
+  const providersInSearch = [...new Set([...from.members, ...to.members].map((m) => m.a))];
   $('#planOut').innerHTML = (planHits.length
-    ? `<p class="plan-note">${plural(planHits.length, 'train')} from ${esc(from.name)} to ${esc(to.name)} on ${esc(day)}, by the published timetable.</p>` + planHits.map(resultHTML).join('')
-    : `<p class="plan-note">No trains from ${esc(from.name)} to ${esc(to.name)} on ${esc(day)} in the published timetable.</p>`)
-    + validNote([...new Set(legs.map(([f]) => f.a))], n);
+    ? `<p class="plan-note">${plural(planHits.length, 'itinerary')} from ${esc(from.name)} to ${esc(to.name)} on ${esc(day)}. Includes direct trains${$('#planTransfers').checked ? ' and connections with one change' : ''}; times are from published timetables.</p>` + planHits.map(resultHTML).join('')
+    : `<p class="plan-note">No direct trains${$('#planTransfers').checked ? ' or one-change connections' : ''} from ${esc(from.name)} to ${esc(to.name)} on ${esc(day)} were found in the published timetables.</p>`)
+    + validNote(providersInSearch, n);
 });
 $$('input[name="planMode"]').forEach((r) => r.addEventListener('change', () => { syncPlanMode(); $('#planOut').innerHTML = ''; }));
 $('#planOut').addEventListener('click', async (e) => {
   const add = e.target.closest('[data-add]'), pick = e.target.closest('[data-pp-add]');
   if (!add && !pick) return;
   if (!session) { openAccount('auth', 'Sign in to save trips.'); return; }
-  let trip, btn, err = null;
+  let tripsToSave, btn, err = null;
   if (add) {
     btn = add;
     const h = planHits[+add.dataset.add];
-    trip = tripFrom(h.run, h.i, h.j);
+    tripsToSave = h.legs.map(({ run, i, j }) => tripFrom(run, i, j));
   } else {
     btn = pick;
     const box = pick.closest('.plan-pick'), run = planRuns[+box.dataset.k];
     err = $('.acct-err', box);
     const i = +$('[data-pp="from"]', box).value, j = +$('[data-pp="to"]', box).value;
     if (j <= i) { showErr(err, 'Pick a stop after your start.'); return; }
-    trip = tripFrom(run, i, j);
+    tripsToSave = [tripFrom(run, i, j)];
   }
   btn.disabled = true;
   try {
-    await saveTrip(trip);
-    btn.textContent = 'Added';
-    toast(`Train ${trip.num} ${dayPhrase(trip.from.at, trip.from.tz)} is in your trips.`, 4000);
+    for (const trip of tripsToSave) {
+      if (myTrips.some((p) => p.provider === trip.provider && p.num === trip.num && p.date === trip.date)) continue;
+      await saveTrip(trip);
+    }
+    btn.textContent = 'Saved';
+    toast(tripsToSave.length > 1 ? `Saved ${tripsToSave.length} train legs as separate tracked trips.`
+      : `Train ${tripsToSave[0].num} ${dayPhrase(tripsToSave[0].from.at, tripsToSave[0].from.tz)} is in your trips.`, 4500);
     if (pick && $('#planSearch').hidden) closePlan();
   } catch (ex) {
-    btn.disabled = ex.code === 'trip_exists';
-    if (ex.code === 'trip_exists') btn.textContent = 'Added';
-    if (err) showErr(err, ex.message); else toast(ex.message, 5000);
+    btn.disabled = false;
+    if (err) showErr(err, ex.message); else toast(`Couldn’t save every train in this itinerary: ${ex.message}`, 5000);
   }
 });
 $('#planOpen').onclick = openPlan;
@@ -8442,13 +8742,46 @@ function showError(err) {
     + `Open it directly in a browser.</div>`;
 }
 /* Commuter railroads, shaped like Amtraker's trains. Never throws: Amtrak still loads if the worker is down. */
-let feedTrains = {}, feedTrainsAt = 0;
+let feedTrains = {}, feedTrainsAt = 0, feedHealth = {}, feedHealthAt = 0;
+const feedAgeLabel = (secs) => {
+  if (!Number.isFinite(secs)) return 'update time unavailable';
+  if (secs < 90) return 'updated just now';
+  if (secs < 3600) return `updated ${Math.floor(secs / 60)} min ago`;
+  return `updated ${Math.floor(secs / 3600)} h ago`;
+};
+function renderFeedHealth() {
+  const entries = Object.entries(feedHealth || {}).sort(([a], [b]) => a.localeCompare(b));
+  if (!entries.length) {
+    $('#healthSummary').textContent = 'Railroad data status';
+    $('#healthList').innerHTML = '<p class="health-empty">Per-railroad freshness is not available right now.</p>';
+    return;
+  }
+  let issues = 0;
+  const rows = entries.map(([provider, item]) => {
+    const raw = String(item.status || 'unknown');
+    const age = Number.isFinite(item.ageSec) ? Math.max(0, item.ageSec + (Date.now() - feedHealthAt) / 1000) : null;
+    let kind = 'current', state = 'Current';
+    if (/^(error:|no key|no timetable)/i.test(raw)) { kind = 'unavailable'; state = 'Unavailable'; }
+    else if (/^(stale:)/i.test(raw) || (age !== null && age > 1800)) { kind = 'stale'; state = 'Stale'; }
+    else if (/^(waiting:)/i.test(raw) || age === null || age > 300) { kind = 'aging'; state = 'Delayed'; }
+    if (kind !== 'current') issues++;
+    const count = Number.isFinite(item.trainCount) ? `${item.trainCount} ${item.trainCount === 1 ? 'train' : 'trains'}` : 'train count unavailable';
+    const detail = `${state} · ${count} · ${feedAgeLabel(age)}`;
+    const explanation = raw !== 'ok' ? raw.replace(/^(stale:|error:|waiting:)\s*/i, '') : '';
+    return `<div class="health-row ${kind}"><span class="health-dot" aria-hidden="true"></span><span class="health-name">${esc(provider)}</span><span class="health-detail">${esc(detail)}</span>${explanation ? `<small class="health-explain">${esc(explanation)}</small>` : ''}</div>`;
+  });
+  $('#healthSummary').textContent = issues ? `${issues} of ${entries.length} railroad updates need attention` : `All ${entries.length} railroad feeds current`;
+  $('#healthList').innerHTML = rows.join('') + '<p class="health-empty">“Current” means the feed is updating; individual train positions can still be estimates.</p>';
+}
 async function loadFeedTrains() {
   if (!FEEDS_API) return {};
   try {
     const r = await fetch(FEEDS_API + '/v1/trains', { cache: 'no-store' });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const json = await r.json();
+    try { feedHealth = JSON.parse(r.headers.get('X-Feed-Health') || '{}'); } catch { feedHealth = {}; }
+    feedHealthAt = Date.now();
+    renderFeedHealth();
     feedTrains = {};
     for (const [k, v] of Object.entries(json || {})) if (Array.isArray(v)) feedTrains['feed:' + k] = v;
     feedTrainsAt = Date.now();

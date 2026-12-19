@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { expect } from '@playwright/test';
+import { trainKey } from '../../worker/src/delays.js';
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'fixtures');
 /* The page's clock is held at the moment the fixtures were recorded, so their trains look live. */
@@ -51,3 +52,39 @@ export async function addRunningTrip(page) {
   await page.locator('#back').click();
   return num;
 }
+
+/* ---------------- friends' trips on the fixture's trains ---------------- */
+const TRAINS = Object.values(JSON.parse(readFileSync(path.join(fixtures, 'amtraker-trains.json'), 'utf8'))).flat();
+const api = 'http://localhost:8787', headers = { Origin: 'http://localhost:4173' };
+const stop = (s) => ({ code: s.code, name: s.name, at: Date.parse(s.schDep || s.schArr), tz: s.tz });
+export const arrAt = (s) => Date.parse(s.arr || s.dep);
+const lateBy = (s) => (arrAt(s) - Date.parse(s.schArr || s.schDep)) / 60000;
+export const reached = (s) => s.status === 'Departed' || s.status === 'Station';
+/* A trip on a fixture train, getting off at the first stop `pick` likes, on at the stop before. */
+export function tripOn(pick, skip = new Set()) {
+  for (const t of TRAINS) {
+    if (t.provider !== 'Amtrak' || skip.has(trainKey(t))) continue;
+    const st = t.stations;
+    for (let j = 1; j < st.length; j++) {
+      if (!pick(st[j], st[j - 1]) || Math.abs(lateBy(st[j])) > 60) continue;
+      skip.add(trainKey(t));
+      return { provider: t.provider, num: String(t.trainNum), date: trainKey(t).split('|')[2], route: t.routeName, from: stop(st[j - 1]), to: { ...stop(st[j]), at: Date.parse(st[j].schArr || st[j].schDep) } };
+    }
+  }
+  throw new Error('no such trip in the fixture');
+}
+
+/* Someone else signs up, saves these trips and asks to be friends with \`me\`. Returns the saved trips. */
+export async function friendWithTrips(page, me, name, trips) {
+  const { token } = await (await page.request.post(api + '/v1/auth/signup', { headers, data: { email: name + '@example.com', password: 'zephyr-to-emeryville', username: name } })).json();
+  const auth = { ...headers, Authorization: 'Bearer ' + token };
+  const saved = [];
+  for (const t of trips) {
+    const r = await page.request.post(api + '/v1/me/trips', { headers: auth, data: t });
+    expect(r.status()).toBe(201);
+    saved.push((await r.json()).trip);
+  }
+  await page.request.post(api + '/v1/me/friends', { headers: auth, data: { username: me } });
+  return saved;
+}
+

@@ -78,6 +78,8 @@ export class SqlStore {
       { sql: 'DELETE FROM sessions WHERE user_id = ?', params: [id] },
       { sql: 'DELETE FROM user_data WHERE user_id = ?', params: [id] },
       { sql: 'DELETE FROM trip_alerts WHERE trip_id IN (SELECT id FROM trips WHERE user_id = ?)', params: [id] },
+      { sql: 'DELETE FROM friend_arrivals WHERE trip_id IN (SELECT id FROM trips WHERE user_id = ?)', params: [id] },
+      { sql: 'DELETE FROM friend_alerts_off WHERE token IN (SELECT token FROM devices WHERE user_id = ?)', params: [id] },
       { sql: 'DELETE FROM devices WHERE user_id = ?', params: [id] },
       { sql: 'DELETE FROM trips WHERE user_id = ?', params: [id] },
       { sql: 'DELETE FROM trip_shares WHERE user_id = ?', params: [id] },
@@ -143,6 +145,7 @@ export class SqlStore {
     if (gone) await this.db.batch([
       { sql: 'DELETE FROM trip_shares WHERE trip_id = ?', params: [id] },
       { sql: 'DELETE FROM trip_alerts WHERE trip_id = ?', params: [id] },
+      { sql: 'DELETE FROM friend_arrivals WHERE trip_id = ?', params: [id] },
     ]);
     return gone;
   }
@@ -286,9 +289,20 @@ export class SqlStore {
     [token, userId, sessionHash, platform, at, at]);
   }
   async deleteDevice(userId, token) {
-    return (await this.db.run('DELETE FROM devices WHERE user_id = ? AND token = ?', [userId, token])).changes > 0;
+    const gone = (await this.db.run('DELETE FROM devices WHERE user_id = ? AND token = ?', [userId, token])).changes > 0;
+    if (gone) await this.db.run('DELETE FROM friend_alerts_off WHERE token = ?', [token]);
+    return gone;
   }
-  async dropDevice(token) { await this.db.run('DELETE FROM devices WHERE token = ?', [token]); }
+  async dropDevice(token) {
+    await this.db.batch([
+      { sql: 'DELETE FROM devices WHERE token = ?', params: [token] },
+      { sql: 'DELETE FROM friend_alerts_off WHERE token = ?', params: [token] },
+    ]);
+  }
+  async setFriendAlerts(token, on) {
+    await this.db.run(on ? 'DELETE FROM friend_alerts_off WHERE token = ?'
+      : 'INSERT INTO friend_alerts_off (token) VALUES (?) ON CONFLICT (token) DO NOTHING', [token]);
+  }
   async setDeviceEnv(token, env) { await this.db.run('UPDATE devices SET env = ? WHERE token = ?', [env, token]); }
   async listAlertTrips(from, to, now) {
     const live = `SELECT devices.token, devices.user_id, devices.env FROM devices
@@ -306,6 +320,40 @@ export class SqlStore {
       WHERE trips.depart_at >= ? AND trips.depart_at <= ? AND trips.user_id IN (${users.map(() => '?').join(', ')})
       ORDER BY trips.depart_at`, [from, to, ...users]);
     return rows.map((r) => ({ ...tripRow(r), devices: byUser.get(r.user_id), alertState: r.alert_state ? JSON.parse(r.alert_state) : null }));
+  }
+  async listFriendArrivalTrips(from, to, now) {
+    // phones signed in that want friends' arrivals, and whose friends they are
+    const phones = await this.db.all(`SELECT devices.token, devices.user_id, devices.env FROM devices
+      JOIN sessions ON sessions.token_hash = devices.session_hash AND sessions.user_id = devices.user_id AND sessions.expires_at > ?
+      WHERE NOT EXISTS (SELECT 1 FROM friend_alerts_off o WHERE o.token = devices.token)`, [now]);
+    if (!phones.length) return [];
+    const byUser = new Map();
+    for (const d of phones) {
+      if (!byUser.has(d.user_id)) byUser.set(d.user_id, []);
+      byUser.get(d.user_id).push({ token: d.token, env: d.env || null });
+    }
+    const users = [...byUser.keys()], marks = users.map(() => '?').join(', ');
+    const pairs = await this.db.all(`SELECT requester_id, addressee_id FROM friendships WHERE status = 'accepted'
+      AND (requester_id IN (${marks}) OR addressee_id IN (${marks}))`, [...users, ...users]);
+    const watchers = new Map();   // trip owner's id -> their friends' phones
+    for (const f of pairs) {
+      for (const [owner, friend] of [[f.requester_id, f.addressee_id], [f.addressee_id, f.requester_id]]) {
+        if (!byUser.has(friend)) continue;
+        if (!watchers.has(owner)) watchers.set(owner, []);
+        watchers.get(owner).push(...byUser.get(friend));
+      }
+    }
+    if (!watchers.size) return [];
+    const owners = [...watchers.keys()];
+    const rows = await this.db.all(`SELECT trips.*, profiles.username AS owner_username FROM trips
+      LEFT JOIN profiles ON profiles.user_id = trips.user_id
+      WHERE trips.depart_at >= ? AND trips.depart_at <= ? AND trips.user_id IN (${owners.map(() => '?').join(', ')})
+        AND NOT EXISTS (SELECT 1 FROM friend_arrivals a WHERE a.trip_id = trips.id)
+      ORDER BY trips.depart_at`, [from, to, ...owners]);
+    return rows.map((r) => ({ ...tripRow(r), username: r.owner_username || null, devices: watchers.get(r.user_id) }));
+  }
+  async markFriendArrival(tripId, at) {
+    await this.db.run('INSERT INTO friend_arrivals (trip_id, at) VALUES (?, ?) ON CONFLICT (trip_id) DO NOTHING', [tripId, at]);
   }
   async saveTripAlertState(tripId, state, at) {
     await this.db.run(`INSERT INTO trip_alerts (trip_id, state, updated_at) VALUES (?, ?, ?)

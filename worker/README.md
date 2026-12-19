@@ -10,6 +10,11 @@ serves that file to everyone. The worker holds them as secrets. It also runs Tra
 13 railroads' GTFS-RT ─ this worker (keys as secrets, shared cache) ─ /v1/trains, /v1/stations ─ index.html
 ```
 
+`GET /v1/trains` keeps the Amtraker-shaped JSON body for compatibility. `X-Feed-Status` carries each railroad's
+status text; `X-Feed-Health` adds a per-railroad status, train count and age of the newest available feed data in
+seconds (`null` when it cannot be determined). Both headers are exposed to browser clients via CORS. The site uses
+them in Explore → Railroad data status so stale and unavailable feeds are visible without hiding the trains that did load.
+
 ## Railroads
 
 All of them are listed in `src/agencies.js`, one entry each: the live feeds, the key if one is needed, and how
@@ -290,6 +295,15 @@ Numbers are looked up by the SHA-256 of their E.164 form (`+15551234567`), so th
 hashes, and the worker answers who matches without storing what was sent. That keeps contacts out of requests and
 logs, though a hash of a phone number can be reversed by trying every number, so lookups by number are rate limited
 per account. Numbers are not verified: like emails, the first account to add one has it.
+
+### Friends' arrivals
+
+When a friend's trip reaches their stop, phones registered for trip alerts get a push: "@ann arrived at Boston" with
+the train and how late it was. It rides on the same recorder runs as trip alerts (`pushFriendArrivals` in
+`src/notify.js`). Each trip is pushed once (`friend_arrivals`, `migrations/0012_friend_arrivals.sql`); one cancelled,
+or first seen arrived over 30 minutes ago, is marked without a push. It's on by default; the app's Settings → When
+friends arrive sends `friends: false` with `PUT /v1/me/devices`, kept in `friend_alerts_off`. Without a push
+service the app notices arrivals itself while it's open, for trips it saw under way.
 
 ### Blocking and reporting
 

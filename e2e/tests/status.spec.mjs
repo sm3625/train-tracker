@@ -8,6 +8,21 @@ test('the header says when data was refreshed, not that every train is live', as
   await expect(page.locator('#statusText')).not.toContainText('Live');
 });
 
+test('the railroad status panel distinguishes a current feed from a stale or unavailable one', async ({ page }) => {
+  await page.route('**/v1/trains', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{}',
+    headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'X-Feed-Health',
+      'X-Feed-Health': JSON.stringify({ 'Caltrain': { status: 'ok', trainCount: 18, ageSec: 25 },
+        'FrontRunner': { status: 'stale: feed has not updated', trainCount: 0, ageSec: 0 },
+        'Metra': { status: 'error: HTTP 403', trainCount: 0, ageSec: null } }) } }));
+  await openSite(page);
+  await openSheet(page);
+  await page.locator('#feedHealth summary').click();
+  await expect(page.locator('#healthSummary')).toHaveText('2 of 3 railroad updates need attention');
+  await expect(page.locator('.health-row.current', { hasText: 'Caltrain' })).toContainText('18 trains');
+  await expect(page.locator('.health-row.stale', { hasText: 'FrontRunner' })).toContainText('feed has not updated');
+  await expect(page.locator('.health-row.unavailable', { hasText: 'Metra' })).toContainText('HTTP 403');
+});
+
 test('the summary counts running trains apart from finished ones, with the on-time share\'s base', async ({ page }) => {
   await openSite(page);
   await openSheet(page);

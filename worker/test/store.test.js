@@ -378,4 +378,47 @@ for (const [name, make] of Object.entries(ADAPTERS)) {
     await s.createSession({ tokenHash: 'h2', userId: 'u2', createdAt: 1, expiresAt: far });
     assert.deepEqual(await s.listAlertTrips(0, 9999, 16), [], 'the account\'s phones went with it');
   });
+
+  test(`${name}: friends' arrivals`, async () => {
+    const s = make();
+    for (const n of [1, 2, 3]) {
+      await s.createUser(user(n));
+      await s.setProfile('u' + n, { username: 'rider' + n });
+      await s.createSession({ tokenHash: 'h' + n, userId: 'u' + n, createdAt: 1, expiresAt: 1e13 });
+    }
+    const stop = (at) => ({ code: 'NYP', name: 'New York', at, tz: 'America/New_York' });
+    const trip = (id, userId, at) => ({ id, userId, provider: 'Amtrak', num: '171', date: 'd' + id, departAt: at, createdAt: 1,
+      data: { route: 'Northeast Regional', from: stop(at), to: stop(at + 3600000) } });
+    await s.addTrip(trip('a', 'u1', 1000));
+    await s.addTrip(trip('b', 'u3', 1000));   // u3 is nobody's friend
+    await s.addFriendRequest({ requesterId: 'u1', addresseeId: 'u2', createdAt: 2 });
+    const tok = 'cd'.repeat(32);
+    await s.putDevice({ token: tok, userId: 'u2', sessionHash: 'h2', platform: 'ios', at: 3 });
+    assert.deepEqual(await s.listFriendArrivalTrips(0, 9999, 10), [], 'only a request: not friends yet');
+
+    await s.acceptFriendRequest('u1', 'u2', 4);
+    let got = await s.listFriendArrivalTrips(0, 9999, 10);
+    assert.deepEqual(got.map((t) => [t.id, t.username, t.devices, t.data.to.name]), [['a', 'rider1', [{ token: tok, env: null }], 'New York']]);
+    assert.deepEqual(await s.listFriendArrivalTrips(2000, 9999, 10), [], 'outside the window');
+
+    await s.setFriendAlerts(tok, false);
+    assert.deepEqual(await s.listFriendArrivalTrips(0, 9999, 10), [], 'turned off on that phone');
+    await s.setFriendAlerts(tok, true);
+    assert.equal((await s.listFriendArrivalTrips(0, 9999, 10)).length, 1);
+
+    await s.markFriendArrival('a', 11);
+    await s.markFriendArrival('a', 12);   // twice is fine
+    assert.deepEqual(await s.listFriendArrivalTrips(0, 9999, 13), [], 'told once');
+    await s.deleteTrip('u1', 'a');
+    await s.addTrip(trip('a', 'u1', 1000));   // the same id again starts clean
+    assert.equal((await s.listFriendArrivalTrips(0, 9999, 14)).length, 1);
+
+    // a phone forgotten and registered again hears friends again
+    await s.setFriendAlerts(tok, false);
+    await s.dropDevice(tok);
+    await s.putDevice({ token: tok, userId: 'u2', sessionHash: 'h2', platform: 'ios', at: 15 });
+    assert.equal((await s.listFriendArrivalTrips(0, 9999, 16)).length, 1);
+    await s.deleteSession('h2');
+    assert.deepEqual(await s.listFriendArrivalTrips(0, 9999, 17), [], 'signed out');
+  });
 }

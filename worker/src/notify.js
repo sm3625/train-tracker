@@ -79,3 +79,74 @@ export async function pushTripAlerts({ store, pusher, trips, trains, now, canSen
   }
   return sent;
 }
+
+/* ---------------- friends' arrivals ----------------
+   When someone's trip reaches their stop, each friend with a phone registered (and friends' arrivals left on) gets
+   "@ann arrived at Boston". Once per trip: friend_arrivals marks it told. A trip cancelled, or first seen arrived long
+   after it got in (the phone registered late, a source not read for a while), is marked without a push. */
+export const ARRIVALS = { freshMs: 30 * 60000 };   // an arrival older than this isn't news
+
+/* The friends' trips worth watching now, as watchedTrips() picks them. */
+export async function arrivalTrips(store, now, n = NOTIFY) {
+  const trips = await store.listFriendArrivalTrips(now - n.longestMs, now + n.leadMs, now);
+  return trips.filter((t) => t.data && t.data.to && t.data.to.at + n.graceMs >= now);
+}
+
+/* Whether the train has reached a saved trip's stop (the store's shape: stops under data): standing at it or gone past it. at: when it got there; delay in
+   minutes. null when the trip's stops aren't in the train's list. */
+export function arrival(train, trip) {
+  const stops = Array.isArray(train.stations) ? train.stations : [];
+  const { from, to } = trip.data;
+  const i = stops.findIndex((s) => s.code === from.code);
+  const j = stops.findIndex((s, k) => k > i && s.code === to.code);
+  if (i < 0 || j < 0) return null;
+  const s = stops[j];
+  const arrived = stops.slice(j).some((x) => x.status === 'Departed' || x.status === 'Station');
+  const act = Date.parse(s.arr || s.dep), sch = Date.parse(s.schArr || s.schDep);
+  return { arrived, at: isNaN(act) ? sch : act, delay: isNaN(act) || isNaN(sch) ? null : Math.round((act - sch) / 60000) };
+}
+
+export function arrivalNote(trip, a) {
+  const who = trip.username ? '@' + trip.username : 'A friend';
+  const late = a.delay != null && a.delay >= 5 ? `${a.delay} min late` : 'on time';
+  const name = `${/^\d/.test(trip.num) ? 'Train ' : ''}${trip.num}${trip.data.route ? ' ' + trip.data.route : ''}`;
+  return { title: `${who} arrived at ${trip.data.to.name}`, body: `${name} from ${trip.data.from.name}, ${late}.`,
+    data: { trip: trip.id, kind: 'friend-arrived' }, collapseId: `${trip.id}:arrived`, threadId: 'friends' };
+}
+
+/* One source's trains against the friends' trips it carries. Returns how many pushes went. */
+export async function pushFriendArrivals({ store, pusher, trips, trains, now, canSend = () => true, rules = ARRIVALS }) {
+  if (!trips.length) return 0;
+  const live = new Map();
+  for (const t of trains) { const k = trainKey(t); if (k) live.set(k, t); }
+  let sent = 0;
+  for (const trip of trips) {
+    const train = live.get(`${trip.provider}|${trip.num}|${trip.date}`);
+    if (!train) continue;
+    if (train.trainState === 'Cancelled') { await store.markFriendArrival(trip.id, now); continue; }
+    const a = arrival(train, trip);
+    if (!a || !a.arrived) continue;
+    if (!(now - a.at <= rules.freshMs)) { await store.markFriendArrival(trip.id, now); continue; }
+    const note = arrivalNote(trip, a);
+    let reached = false, failed = false;
+    const seen = new Set();
+    for (const device of trip.devices || []) {
+      if (seen.has(device.token)) continue;
+      seen.add(device.token);
+      if (!canSend()) { failed = true; break; }
+      try {
+        const r = await pusher.send(device, note);
+        if (r.status === 'gone') { await store.dropDevice(device.token); continue; }
+        if (r.env && r.env !== device.env) await store.setDeviceEnv(device.token, r.env);
+        reached = true;
+        sent++;
+      } catch (err) {
+        console.error('friend arrival push:', err.message);
+        failed = true;
+      }
+    }
+    // as with trip alerts: tried again next read only if no phone got it
+    if (!failed || reached) await store.markFriendArrival(trip.id, now);
+  }
+  return sent;
+}
