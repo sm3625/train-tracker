@@ -28,3 +28,5 @@ e2e/playwright-report/
 .delay-cache/
 # Apple push keys (APNS_KEY_FILE in .env points at one)
 *.p8
+
+graphify-out/
